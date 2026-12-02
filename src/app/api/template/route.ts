@@ -8,7 +8,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "无权限" }, { status: 403 });
   }
 
-  const format = new URL(request.url).searchParams.get("format") || "xlsx";
+  const params = new URL(request.url).searchParams;
+  const rawFormat = params.get("format") || params.get("type") || "xlsx";
+  const format = ["xlsx", "csv", "txt"].includes(rawFormat) ? rawFormat : "xlsx";
   const encodedName = encodeURIComponent(`题库导入模板.${format}`);
 
   if (format === "csv") {

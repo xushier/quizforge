@@ -143,17 +143,17 @@ export function ImportForm({ bankId }: { bankId: string }) {
           <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/60 p-3 text-xs">
             <span className="text-muted-foreground">下载导入模板：</span>
             <Button variant="outline" size="sm" asChild>
-              <a href="/api/template?type=xlsx">
+              <a href="/api/template?format=xlsx">
                 <Download /> Excel 模板
               </a>
             </Button>
             <Button variant="outline" size="sm" asChild>
-              <a href="/api/template?type=csv">
+              <a href="/api/template?format=csv">
                 <Download /> CSV 模板
               </a>
             </Button>
             <Button variant="outline" size="sm" asChild>
-              <a href="/api/template?type=txt">
+              <a href="/api/template?format=txt">
                 <Download /> TXT 模板
               </a>
             </Button>

@@ -31,5 +31,5 @@ export async function POST(request: Request) {
       createdById: auth.user.id,
     },
   });
-  return ok({ bank });
+  return ok({ id: bank.id, bank });
 }
