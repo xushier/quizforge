@@ -30,7 +30,8 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     DATABASE_URL="file:/app/data/quizforge.db"
 
-RUN addgroup --system --gid 1001 nodejs \
+RUN apk add --no-cache su-exec \
+    && addgroup --system --gid 1001 nodejs \
     && adduser --system --uid 1001 nextjs
 
 COPY --from=builder /app/public ./public
@@ -46,7 +47,6 @@ RUN chmod +x ./docker-entrypoint.sh \
     && mkdir -p /app/data \
     && chown -R nextjs:nodejs /app/data
 
-USER nextjs
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
