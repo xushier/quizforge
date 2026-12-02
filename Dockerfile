@@ -15,6 +15,14 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
 
+# 独立的 Prisma CLI 运行环境，避免把完整开发依赖装入运行镜像
+FROM base AS prisma-cli
+WORKDIR /prisma
+COPY package-lock.json ./
+RUN echo '{"name":"prisma-cli-runtime","private":true}' > package.json \
+    && node -e "const lock=require('./package-lock.json');const version=lock.packages['node_modules/prisma'].version;require('fs').writeFileSync('prisma-version.txt',version)" \
+    && npm install --no-save --no-package-lock --no-audit --no-fund "prisma@$(cat prisma-version.txt)"
+
 FROM base AS runner
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
@@ -29,10 +37,8 @@ COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
-# Prisma CLI 与引擎用于容器启动时执行 db push
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/@prisma ./node_modules/@prisma
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/prisma ./node_modules/prisma
+# Prisma CLI 与其完整依赖用于容器启动时执行 db push
+COPY --from=prisma-cli --chown=nextjs:nodejs /prisma/node_modules /prisma-cli/node_modules
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --chown=nextjs:nodejs docker-entrypoint.sh ./docker-entrypoint.sh
 

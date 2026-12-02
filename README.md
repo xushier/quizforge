@@ -166,8 +166,8 @@ docker run --rm -v quizforge-data:/data -v "$PWD":/backup alpine \
 
 GitHub Actions 工作流 `.github/workflows/docker.yml` 会在推送到 `main` 或推送 `v*` 标签时，构建并推送 `linux/amd64` 与 `linux/arm64` 镜像到 GHCR：
 
-- `main` 分支：`latest` 与 `sha-*`；
-- `v1.0.0` 标签：`1.0.0`、`1.0`、`v1.0.0`。
+- `main` 分支：`latest`；
+- `v1.0.0` 标签：`latest` 与 `1.0.0`（每次发布只产生当前版本与 `latest` 两个标签）。
 
 本地构建：
 
