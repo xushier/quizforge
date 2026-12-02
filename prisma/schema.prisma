@@ -1,0 +1,374 @@
+// QuizForge 数据模型
+// 说明：为使 SQLite / PostgreSQL 均可使用，未使用原生枚举与 Json 类型，
+// JSON 数据统一以字符串存储。
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  username      String    @unique
+  passwordHash  String
+  displayName   String
+  email         String?
+  role          String    @default("user") // admin | user
+  status        String    @default("active") // active | disabled
+  groupId       String?
+  group         Group?    @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  lastLoginAt   DateTime?
+
+  sessions          Session[]
+  createdBanks      QuestionBank[]
+  bankUserGrants    BankUserGrant[]
+  favorites         Favorite[]
+  wrongQuestions    WrongQuestion[]
+  reports           QuestionReport[]   @relation("ReportAuthor")
+  resolvedReports   QuestionReport[]   @relation("ReportResolver")
+  practiceAttempts  PracticeAttempt[]
+  examParticipants  ExamParticipant[]
+  notifications     Notification[]
+  pushSubscriptions PushSubscription[]
+  createdExams      Exam[]
+  createdNotices    SystemNotice[]
+
+  @@index([groupId])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Group {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String   @default("")
+  createdAt   DateTime @default(now())
+
+  users       User[]
+  bankGrants  BankGroupGrant[]
+  examGrants  ExamGroupGrant[]
+}
+
+model QuestionBank {
+  id          String   @id @default(cuid())
+  name        String
+  description String   @default("")
+  color       String   @default("blue")
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  questions        Question[]
+  groupGrants      BankGroupGrant[]
+  userGrants       BankUserGrant[]
+  documents        KnowledgeDocument[]
+  practiceAttempts PracticeAttempt[]
+  exams            ExamBank[]
+
+  @@index([createdById])
+}
+
+model BankGroupGrant {
+  id        String       @id @default(cuid())
+  bankId    String
+  groupId   String
+  bank      QuestionBank @relation(fields: [bankId], references: [id], onDelete: Cascade)
+  group     Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+
+  @@unique([bankId, groupId])
+}
+
+model BankUserGrant {
+  id        String       @id @default(cuid())
+  bankId    String
+  userId    String
+  bank      QuestionBank @relation(fields: [bankId], references: [id], onDelete: Cascade)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+
+  @@unique([bankId, userId])
+}
+
+model Question {
+  id          String       @id @default(cuid())
+  bankId      String
+  bank        QuestionBank @relation(fields: [bankId], references: [id], onDelete: Cascade)
+  type        String // single | multiple | judge | fill | qa
+  content     String
+  options     String       @default("[]") // JSON: [{ key, text }]
+  answer      String       @default("") // JSON：single => "A"; multiple => ["A","B"]; judge => "true"; fill => ["答案"]; qa => "参考答案"
+  analysis    String       @default("")
+  difficulty  Int          @default(1)
+  tags        String       @default("[]") // JSON string[]
+  status      String       @default("active") // active | disabled
+  fingerprint String       @default("")
+  parentId    String?
+  parent      Question?    @relation("QuestionDerivation", fields: [parentId], references: [id], onDelete: Cascade)
+  children    Question[]   @relation("QuestionDerivation")
+  deriveRule  String? // JSON：派生规则，父题变更时据此同步
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  favorites     Favorite[]
+  wrongRecords  WrongQuestion[]
+  reports       QuestionReport[]
+  examQuestions ExamQuestion[]
+
+  @@index([bankId, type])
+  @@index([fingerprint])
+  @@index([parentId])
+}
+
+model KnowledgeDocument {
+  id          String       @id @default(cuid())
+  bankId      String
+  bank        QuestionBank @relation(fields: [bankId], references: [id], onDelete: Cascade)
+  name        String
+  mimeType    String       @default("")
+  path        String?
+  size        Int          @default(0)
+  textContent String       @default("")
+  status      String       @default("ready") // processing | ready | failed
+  error       String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  chunks KnowledgeChunk[]
+
+  @@index([bankId])
+}
+
+model KnowledgeChunk {
+  id         String            @id @default(cuid())
+  documentId String
+  document   KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  position   Int               @default(0)
+  content    String
+
+  @@index([documentId])
+}
+
+model Favorite {
+  id         String   @id @default(cuid())
+  userId     String
+  questionId String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, questionId])
+}
+
+model WrongQuestion {
+  id           String   @id @default(cuid())
+  userId       String
+  questionId   String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question     Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  mode         String   @default("practice") // practice | mock | exam
+  wrongCount   Int      @default(1)
+  firstWrongAt DateTime @default(now())
+  lastWrongAt  DateTime @default(now())
+
+  @@unique([userId, questionId])
+  @@index([userId, lastWrongAt])
+}
+
+model QuestionReport {
+  id           String    @id @default(cuid())
+  questionId   String
+  userId       String
+  question     Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user         User      @relation("ReportAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  reason       String    @default("")
+  status       String    @default("pending") // pending | resolved
+  note         String    @default("")
+  resolvedById String?
+  resolvedBy   User?     @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+
+  @@index([status, createdAt])
+}
+
+model PracticeAttempt {
+  id         String        @id @default(cuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bankId     String?
+  bank       QuestionBank? @relation(fields: [bankId], references: [id], onDelete: SetNull)
+  mode       String // recite | practice | mock
+  config     String        @default("{}")
+  questionIds String       @default("[]") // JSON string[]
+  answers    String        @default("{}") // JSON { questionId: answer }
+  score      Float         @default(0)
+  totalScore Float         @default(0)
+  status     String        @default("in_progress") // in_progress | submitted
+  startedAt  DateTime      @default(now())
+  finishedAt DateTime?
+
+  @@index([userId, mode])
+}
+
+model Exam {
+  id          String   @id @default(cuid())
+  title       String
+  description String   @default("")
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  config      String   @default("{}") // JSON { sections:[{type,count,score}], duration, allowEarlySubmit, shuffle }
+  totalScore  Float    @default(0)
+  startAt     DateTime @default(now())
+  endAt       DateTime?
+  status      String   @default("scheduled") // scheduled | closed
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  questions    ExamQuestion[]
+  participants ExamParticipant[]
+  banks        ExamBank[]
+  groupGrants  ExamGroupGrant[]
+
+  @@index([startAt])
+}
+
+model ExamBank {
+  id     String       @id @default(cuid())
+  examId String
+  bankId String
+  exam   Exam         @relation(fields: [examId], references: [id], onDelete: Cascade)
+  bank   QuestionBank @relation(fields: [bankId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, bankId])
+}
+
+model ExamQuestion {
+  id         String   @id @default(cuid())
+  examId     String
+  questionId String
+  type       String
+  score      Float    @default(1)
+  order      Int      @default(0)
+  exam       Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([examId])
+}
+
+model ExamParticipant {
+  id            String    @id @default(cuid())
+  examId        String
+  userId        String
+  exam          Exam      @relation(fields: [examId], references: [id], onDelete: Cascade)
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status        String    @default("pending") // pending | in_progress | submitted
+  answers       String    @default("{}")
+  sectionScores String    @default("{}") // JSON { single: 10, multiple: 8, ... }
+  totalScore    Float     @default(0)
+  startedAt     DateTime?
+  submittedAt   DateTime?
+
+  @@unique([examId, userId])
+  @@index([examId, status])
+}
+
+model ExamGroupGrant {
+  id      String @id @default(cuid())
+  examId  String
+  groupId String
+  exam    Exam   @relation(fields: [examId], references: [id], onDelete: Cascade)
+  group   Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, groupId])
+}
+
+model SystemSetting {
+  key   String @id
+  value String
+}
+
+model NotificationChannel {
+  id        String   @id @default(cuid())
+  name      String
+  type      String // webhook | telegram | wecom | dingtalk | feishu | ntfy | webpush
+  config    String   @default("{}") // JSON
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model NotificationRule {
+  id         String  @id @default(cuid())
+  event      String  @unique // exam_created | exam_submitted | exam_finished
+  enabled    Boolean @default(false)
+  channelIds String  @default("[]")
+}
+
+model SystemNotice {
+  id          String    @id @default(cuid())
+  title       String
+  content     String    @default("")
+  level       String    @default("info") // info | warning | success
+  createdById String?
+  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime?
+
+  @@index([createdAt])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  content   String    @default("")
+  type      String    @default("system") // exam | report | system
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model NotificationLog {
+  id          String   @id @default(cuid())
+  event       String   @default("manual")
+  channelId   String?
+  channelName String   @default("")
+  title       String
+  content     String   @default("")
+  status      String   @default("success") // success | failed
+  error       String?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}

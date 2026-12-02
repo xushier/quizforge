@@ -1,0 +1,350 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { CalendarPlus, Loader2 } from "lucide-react";
+import { QUESTION_TYPES, TYPE_LABELS, type QuestionType } from "@/lib/constants";
+import type { ExamSection } from "@/lib/types";
+import { apiRequest } from "@/lib/client";
+import { Button } from "@/components/ui/button";
+import { Input, Label, Select, Switch, Textarea } from "@/components/ui/form";
+import { Badge } from "@/components/ui/misc";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/form";
+
+interface BankOption {
+  id: string;
+  name: string;
+  counts: Record<string, number>;
+}
+
+interface GroupOption {
+  id: string;
+  name: string;
+  userCount: number;
+}
+
+interface UserOption {
+  id: string;
+  displayName: string;
+  username: string;
+  groupName: string | null;
+  groupId: string | null;
+}
+
+const DEFAULT_SCORES: Record<QuestionType, number> = {
+  single: 2,
+  multiple: 3,
+  judge: 1,
+  fill: 2,
+  qa: 5,
+};
+
+export function CreateExamDialog({
+  banks,
+  groups,
+  users,
+}: {
+  banks: BankOption[];
+  groups: GroupOption[];
+  users: UserOption[];
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [bankIds, setBankIds] = useState<string[]>([]);
+  const [sections, setSections] = useState<Record<string, { count: number; score: number }>>(
+    Object.fromEntries(QUESTION_TYPES.map((type) => [type, { count: 0, score: DEFAULT_SCORES[type] }]))
+  );
+  const [duration, setDuration] = useState(60);
+  const [allowEarlySubmit, setAllowEarlySubmit] = useState(true);
+  const [shuffleOptions, setShuffleOptions] = useState(true);
+  const [startAt, setStartAt] = useState("");
+  const [endAt, setEndAt] = useState("");
+  const [groupIds, setGroupIds] = useState<string[]>([]);
+  const [userIds, setUserIds] = useState<string[]>([]);
+  const [userKeyword, setUserKeyword] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const available = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const type of QUESTION_TYPES) {
+      map[type] = banks
+        .filter((bank) => bankIds.includes(bank.id))
+        .reduce((sum, bank) => sum + (bank.counts[type] || 0), 0);
+    }
+    return map;
+  }, [banks, bankIds]);
+
+  const totalScore = QUESTION_TYPES.reduce(
+    (sum, type) => sum + Math.max(0, sections[type]?.count || 0) * Math.max(0, sections[type]?.score || 0),
+    0
+  );
+  const totalCount = QUESTION_TYPES.reduce((sum, type) => sum + (sections[type]?.count || 0), 0);
+
+  const groupUserCount = useMemo(
+    () => users.filter((user) => user.groupId && groupIds.includes(user.groupId)).length,
+    [users, groupIds]
+  );
+
+  const participantCount = new Set([...userIds]).size + groupUserCount;
+
+  function updateSection(type: QuestionType, key: "count" | "score", value: number) {
+    setSections((prev) => ({ ...prev, [type]: { ...prev[type], [key]: Math.max(0, value || 0) } }));
+  }
+
+  function toggle(list: string[], id: string) {
+    return list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
+  }
+
+  async function submit() {
+    if (!title.trim()) {
+      toast.error("请填写考试名称");
+      return;
+    }
+    if (bankIds.length === 0) {
+      toast.error("请至少选择一个题库");
+      return;
+    }
+    if (totalCount === 0) {
+      toast.error("请至少配置一种题型的数量");
+      return;
+    }
+    for (const type of QUESTION_TYPES) {
+      const count = sections[type]?.count || 0;
+      if (count > (available[type] || 0)) {
+        toast.error(`${TYPE_LABELS[type]}数量超过可用题目数（${available[type] || 0} 道）`);
+        return;
+      }
+    }
+    if (groupIds.length === 0 && userIds.length === 0) {
+      toast.error("请至少选择参与的分组或用户");
+      return;
+    }
+
+    const payloadSections: ExamSection[] = QUESTION_TYPES.filter((type) => (sections[type]?.count || 0) > 0).map(
+      (type) => ({ type, count: sections[type].count, score: sections[type].score })
+    );
+
+    setLoading(true);
+    const result = await apiRequest<{ id: string; questionCount: number; participantCount: number }>(
+      "/api/admin/exams",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          title,
+          description,
+          bankIds,
+          sections: payloadSections,
+          duration,
+          allowEarlySubmit,
+          shuffleOptions,
+          startAt: startAt ? new Date(startAt).toISOString() : new Date().toISOString(),
+          endAt: endAt ? new Date(endAt).toISOString() : null,
+          groupIds,
+          userIds,
+        }),
+      }
+    );
+    setLoading(false);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success(`考试已创建，共 ${result.data.questionCount} 道题、${result.data.participantCount} 名考生`);
+    setOpen(false);
+    router.push(`/admin/exams/${result.data.id}`);
+    router.refresh();
+  }
+
+  const filteredUsers = users.filter(
+    (user) =>
+      !userKeyword.trim() ||
+      user.displayName.includes(userKeyword.trim()) ||
+      user.username.includes(userKeyword.trim())
+  );
+
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>
+        <CalendarPlus /> 创建考试
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[92vh] max-w-4xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>创建正式考试</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-6">
+            <div className="space-y-3">
+              <div>
+                <Label className="mb-1 block">考试名称</Label>
+                <Input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="例如：2026 年度财务制度考试" />
+              </div>
+              <div>
+                <Label className="mb-1 block">考试说明（可选）</Label>
+                <Textarea
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                  rows={2}
+                  placeholder="考试范围、注意事项等"
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label className="mb-2 block">选择题库（可多选）</Label>
+              <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border p-3 sm:grid-cols-2">
+                {banks.length === 0 && <p className="text-sm text-muted-foreground">暂无可用题库</p>}
+                {banks.map((bank) => (
+                  <label key={bank.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={bankIds.includes(bank.id)}
+                      onCheckedChange={() => setBankIds((prev) => toggle(prev, bank.id))}
+                    />
+                    <span className="truncate">{bank.name}</span>
+                    <Badge variant="outline" className="ml-auto shrink-0">
+                      {Object.values(bank.counts).reduce((sum, value) => sum + value, 0)} 题
+                    </Badge>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <Label className="mb-2 block">题型与分值</Label>
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {QUESTION_TYPES.map((type) => (
+                  <div key={type} className="rounded-lg border p-3">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-sm font-medium">{TYPE_LABELS[type]}</span>
+                      <span className="text-xs text-muted-foreground">可用 {available[type] || 0}</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <Label className="mb-1 block text-[11px] text-muted-foreground">数量</Label>
+                        <Input
+                          type="number"
+                          min={0}
+                          max={available[type] || 0}
+                          value={sections[type]?.count ?? 0}
+                          onChange={(event) => updateSection(type, "count", Number(event.target.value))}
+                        />
+                      </div>
+                      <div>
+                        <Label className="mb-1 block text-[11px] text-muted-foreground">每题分值</Label>
+                        <Input
+                          type="number"
+                          min={0}
+                          step="0.5"
+                          value={sections[type]?.score ?? 0}
+                          onChange={(event) => updateSection(type, "score", Number(event.target.value))}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label className="mb-1 block">考试时长（分钟）</Label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={duration}
+                  onChange={(event) => setDuration(Math.max(1, Number(event.target.value)))}
+                />
+              </div>
+              <div>
+                <Label className="mb-1 block">计划开始时间（留空为立即开始）</Label>
+                <Input type="datetime-local" value={startAt} onChange={(event) => setStartAt(event.target.value)} />
+              </div>
+              <div>
+                <Label className="mb-1 block">最晚入场时间（可选）</Label>
+                <Input type="datetime-local" value={endAt} onChange={(event) => setEndAt(event.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <label className="flex items-center justify-between rounded-lg border p-3">
+                  <span className="text-sm">允许提前交卷</span>
+                  <Switch checked={allowEarlySubmit} onCheckedChange={setAllowEarlySubmit} />
+                </label>
+                <label className="flex items-center justify-between rounded-lg border p-3">
+                  <span className="text-sm">选项乱序</span>
+                  <Switch checked={shuffleOptions} onCheckedChange={setShuffleOptions} />
+                </label>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Label className="mb-2 block">参与分组</Label>
+                <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border p-3">
+                  {groups.length === 0 && <p className="text-sm text-muted-foreground">暂无分组</p>}
+                  {groups.map((group) => (
+                    <label key={group.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                      <Checkbox
+                        checked={groupIds.includes(group.id)}
+                        onCheckedChange={() => setGroupIds((prev) => toggle(prev, group.id))}
+                      />
+                      <span className="flex-1">{group.name}</span>
+                      <span className="text-xs text-muted-foreground">{group.userCount} 人</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <Label className="mb-2 block">单独指定用户</Label>
+                <Input
+                  className="mb-2"
+                  placeholder="搜索姓名或账号"
+                  value={userKeyword}
+                  onChange={(event) => setUserKeyword(event.target.value)}
+                />
+                <div className="max-h-32 space-y-1 overflow-y-auto rounded-lg border p-3">
+                  {filteredUsers.map((user) => (
+                    <label key={user.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                      <Checkbox
+                        checked={userIds.includes(user.id)}
+                        onCheckedChange={() => setUserIds((prev) => toggle(prev, user.id))}
+                      />
+                      <span className="flex-1 truncate">
+                        {user.displayName}
+                        <span className="ml-1 text-xs text-muted-foreground">@{user.username}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3">
+              <div className="flex flex-wrap gap-2 text-sm">
+                <Badge variant="soft">题目 {totalCount} 道</Badge>
+                <Badge variant="soft">总分 {totalScore} 分</Badge>
+                <Badge variant="outline">考生约 {participantCount} 人</Badge>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => setOpen(false)}>
+                  取消
+                </Button>
+                <Button onClick={() => void submit()} disabled={loading}>
+                  {loading ? (
+                    <>
+                      <Loader2 className="animate-spin" /> 创建中…
+                    </>
+                  ) : (
+                    "创建并通知考生"
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

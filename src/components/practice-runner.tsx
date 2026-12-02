@@ -1,0 +1,216 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { ArrowLeft, ArrowRight, CheckCircle2, Flag, Star } from "lucide-react";
+import type { QuestionDTO } from "@/lib/types";
+import { isQuestionAnswered } from "@/lib/question";
+import { apiRequest, toggleFavorite } from "@/lib/client";
+import { QuestionView } from "@/components/question-view";
+import { ReportDialog } from "@/components/report-dialog";
+import { Button } from "@/components/ui/button";
+import { Progress, PageHeader } from "@/components/ui/misc";
+
+interface GradeResponse {
+  correct: boolean;
+  ratio: number;
+  similarity?: number;
+  level?: string;
+  correctAnswer: unknown;
+  correctAnswerText: string;
+  analysis: string;
+}
+
+export function PracticeRunner({
+  attemptId,
+  mode,
+  bankName,
+  questions,
+  initialAnswers,
+}: {
+  attemptId: string;
+  mode: "recite" | "practice";
+  bankName: string;
+  questions: QuestionDTO[];
+  initialAnswers: Record<string, unknown>;
+}) {
+  const router = useRouter();
+  const [answers, setAnswers] = useState<Record<string, unknown>>(initialAnswers);
+  const [current, setCurrent] = useState(0);
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  const [grades, setGrades] = useState<Record<string, GradeResponse>>({});
+  const [favorites, setFavorites] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(questions.map((question) => [question.id, !!question.favorite]))
+  );
+  const [reportId, setReportId] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const answeredCount = useMemo(
+    () => questions.filter((question) => isQuestionAnswered(question.type, answers[question.id])).length,
+    [questions, answers]
+  );
+
+  async function favorite(questionId: string) {
+    const result = await toggleFavorite(questionId);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    setFavorites((prev) => ({ ...prev, [questionId]: result.data.favorite }));
+    toast.success(result.data.favorite ? "已收藏" : "已取消收藏");
+  }
+
+  async function check(question: QuestionDTO) {
+    const result = await apiRequest<GradeResponse>(`/api/practice/attempts/${attemptId}/grade`, {
+      method: "POST",
+      body: JSON.stringify({ questionId: question.id, answer: answers[question.id] ?? "" }),
+    });
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    setGrades((prev) => ({ ...prev, [question.id]: result.data }));
+    setRevealed((prev) => ({ ...prev, [question.id]: true }));
+  }
+
+  async function submit() {
+    setSubmitting(true);
+    const result = await apiRequest(`/api/practice/attempts/${attemptId}/submit`, {
+      method: "POST",
+      body: JSON.stringify({ answers }),
+    });
+    setSubmitting(false);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success("练习已提交");
+    router.push(`/practice/result/${attemptId}`);
+    router.refresh();
+  }
+
+  function updateAnswer(questionId: string, value: unknown) {
+    setAnswers((prev) => ({ ...prev, [questionId]: value }));
+    setGrades((prev) => {
+      if (!prev[questionId]) return prev;
+      const next = { ...prev };
+      delete next[questionId];
+      return next;
+    });
+    setRevealed((prev) => ({ ...prev, [questionId]: false }));
+  }
+
+  if (mode === "recite") {
+    return (
+      <div>
+        <PageHeader
+          title={`背题模式 · ${bankName}`}
+          description={`共 ${questions.length} 道题目，答案与解析已直接展示`}
+          actions={
+            <Button onClick={() => void submit()} disabled={submitting}>
+              {submitting ? "提交中…" : "完成背题"}
+            </Button>
+          }
+        />
+        <div className="space-y-4">
+          {questions.map((question, index) => (
+            <QuestionView
+              key={question.id}
+              question={{ ...question, favorite: favorites[question.id] }}
+              index={index}
+              total={questions.length}
+              value={answers[question.id]}
+              disabled
+              reveal
+              onToggleFavorite={() => void favorite(question.id)}
+              onReport={() => setReportId(question.id)}
+            />
+          ))}
+        </div>
+        <div className="mt-6 flex justify-center">
+          <Button size="lg" onClick={() => void submit()} disabled={submitting}>
+            {submitting ? "提交中…" : "完成背题"}
+          </Button>
+        </div>
+        <ReportDialog questionId={reportId} open={!!reportId} onOpenChange={(open) => !open && setReportId(null)} />
+      </div>
+    );
+  }
+
+  const question = questions[current];
+  const grade = grades[question?.id];
+
+  return (
+    <div>
+      <PageHeader
+        title={`普通练习 · ${bankName}`}
+        description={`共 ${questions.length} 道题，已作答 ${answeredCount} 道`}
+      />
+      <div className="mb-4">
+        <Progress value={((current + 1) / questions.length) * 100} />
+      </div>
+
+      {question && (
+        <QuestionView
+          question={{ ...question, favorite: favorites[question.id] }}
+          index={current}
+          total={questions.length}
+          value={answers[question.id]}
+          onChange={(value) => updateAnswer(question.id, value)}
+          reveal={!!revealed[question.id]}
+          onToggleFavorite={() => void favorite(question.id)}
+          onReport={() => setReportId(question.id)}
+          result={
+            grade
+              ? { correct: grade.correct, correctAnswer: grade.correctAnswer }
+              : null
+          }
+        />
+      )}
+
+      {grade && (
+        <div className="mt-3 rounded-lg border border-dashed p-4 text-sm">
+          <p className={grade.correct ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}>
+            {grade.correct ? "回答正确" : "回答错误"}
+            {grade.similarity !== undefined && ` · 相似度 ${grade.similarity}%`}
+            {grade.level === "excellent" && " · 优秀"}
+            {grade.level === "good" && " · 良好"}
+            {grade.level === "fail" && " · 待加强"}
+          </p>
+          {!grade.correct && <p className="mt-1 text-muted-foreground">正确答案：{grade.correctAnswerText}</p>}
+        </div>
+      )}
+
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <Button variant="outline" onClick={() => setCurrent((prev) => Math.max(0, prev - 1))} disabled={current === 0}>
+          <ArrowLeft /> 上一题
+        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="ghost" size="icon" onClick={() => void favorite(question.id)} title="收藏">
+            <Star className={favorites[question.id] ? "fill-current text-amber-500" : ""} />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => setReportId(question.id)} title="纠错">
+            <Flag />
+          </Button>
+          {!revealed[question.id] && (
+            <Button variant="secondary" onClick={() => void check(question)}>
+              <CheckCircle2 /> 检查答案
+            </Button>
+          )}
+          {current < questions.length - 1 ? (
+            <Button onClick={() => setCurrent((prev) => Math.min(questions.length - 1, prev + 1))}>
+              下一题 <ArrowRight />
+            </Button>
+          ) : (
+            <Button onClick={() => void submit()} disabled={submitting}>
+              {submitting ? "提交中…" : "提交练习"}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <ReportDialog questionId={reportId} open={!!reportId} onOpenChange={(open) => !open && setReportId(null)} />
+    </div>
+  );
+}

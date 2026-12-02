@@ -1,0 +1,328 @@
+import type { AIConfig } from "./settings";
+import type { ImportDraft } from "./types";
+import { normalizeAIDraft } from "./import-parse";
+import { splitText } from "./file-text";
+import { questionFingerprint } from "./fingerprint";
+import { normalizeOptions } from "./question";
+
+type ContentPart =
+  | { type: "text"; text: string }
+  | { type: "image"; data: string; mimeType: string };
+
+function joinUrl(base: string, path: string) {
+  const trimmed = base.replace(/\/+$/, "");
+  if (trimmed.endsWith(path)) return trimmed;
+  return `${trimmed}${path}`;
+}
+
+async function callAI(
+  config: AIConfig,
+  systemPrompt: string,
+  parts: ContentPart[],
+  options?: { model?: string; maxTokens?: number }
+): Promise<string> {
+  const model = options?.model || config.model;
+  const maxTokens = options?.maxTokens || 8192;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 180_000);
+
+  try {
+    if (config.provider === "anthropic") {
+      const url = joinUrl(config.baseUrl, config.baseUrl.includes("/v1") ? "/messages" : "/v1/messages");
+      const content = parts.map((part) =>
+        part.type === "text"
+          ? { type: "text", text: part.text }
+          : {
+              type: "image",
+              source: { type: "base64", media_type: part.mimeType, data: part.data },
+            }
+      );
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": config.apiKey,
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model,
+          system: systemPrompt,
+          max_tokens: maxTokens,
+          temperature: config.temperature,
+          messages: [{ role: "user", content }],
+        }),
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        const detail = await response.text().catch(() => "");
+        throw new Error(`AI 接口错误 (${response.status})：${detail.slice(0, 300)}`);
+      }
+      const data = (await response.json()) as { content?: Array<{ type: string; text?: string }> };
+      return (data.content || [])
+        .filter((item) => item.type === "text")
+        .map((item) => item.text || "")
+        .join("");
+    }
+
+    const url = joinUrl(config.baseUrl, "/chat/completions");
+    const content =
+      parts.length === 1 && parts[0].type === "text"
+        ? parts[0].text
+        : parts.map((part) =>
+            part.type === "text"
+              ? { type: "text", text: part.text }
+              : { type: "image_url", image_url: { url: `data:${part.mimeType};base64,${part.data}` } }
+          );
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${config.apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content },
+        ],
+        temperature: config.temperature,
+        max_tokens: maxTokens,
+      }),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(`AI 接口错误 (${response.status})：${detail.slice(0, 300)}`);
+    }
+    const data = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string | Array<{ type: string; text?: string }> } }>;
+    };
+    const messageContent = data.choices?.[0]?.message?.content;
+    if (Array.isArray(messageContent)) {
+      return messageContent.map((item) => item.text || "").join("");
+    }
+    return messageContent || "";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function tryParseJson(text: string): unknown | null {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/** 从 AI 回复中稳健地提取 JSON。 */
+export function extractJsonFromText(text: string): unknown | null {
+  const cleaned = text
+    .replace(/```json/gi, "```")
+    .replace(/```/g, "")
+    .trim();
+  const direct = tryParseJson(cleaned);
+  if (direct !== null) return direct;
+
+  const starts: number[] = [];
+  for (let i = 0; i < cleaned.length; i++) {
+    if (cleaned[i] === "{" || cleaned[i] === "[") starts.push(i);
+  }
+  for (const start of starts.slice(0, 20)) {
+    const open = cleaned[start];
+    const close = open === "{" ? "}" : "]";
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let i = start; i < cleaned.length; i++) {
+      const char = cleaned[i];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (char === "\\") escaped = true;
+        else if (char === '"') inString = false;
+        continue;
+      }
+      if (char === '"') inString = true;
+      else if (char === open) depth++;
+      else if (char === close) {
+        depth--;
+        if (depth === 0) {
+          const parsed = tryParseJson(cleaned.slice(start, i + 1));
+          if (parsed !== null) return parsed;
+          break;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+export async function testAIConnection(config: AIConfig): Promise<string> {
+  return callAI(config, "你是一个连通性测试助手。", [{ type: "text", text: "请只回复：OK" }], {
+    maxTokens: 16,
+  });
+}
+
+/** 识别图片中的文字（用于知识文档 OCR）。 */
+export async function ocrImageWithAI(
+  config: AIConfig,
+  imageBase64: string,
+  imageMime: string
+): Promise<string> {
+  return callAI(
+    config,
+    "你是一名 OCR 文字识别助手。请完整提取图片中的全部文字内容，保持原有段落与层级，直接输出纯文本，不要添加解释。",
+    [
+      { type: "text", text: "请提取这张图片中的全部文字。" },
+      { type: "image", data: imageBase64, mimeType: imageMime },
+    ],
+    { model: config.visionModel || config.model, maxTokens: 8192 }
+  );
+}
+
+export interface AIExtractInput {
+  text?: string;
+  imageBase64?: string;
+  imageMime?: string;
+}
+
+/** 调用 AI 从文本/图片提取题目，返回标准化草稿。 */
+export async function extractQuestionsWithAI(
+  config: AIConfig,
+  input: AIExtractInput
+): Promise<{ drafts: ImportDraft[]; warnings: string[] }> {
+  const drafts: ImportDraft[] = [];
+  const warnings: string[] = [];
+
+  if (input.imageBase64 && input.imageMime) {
+    const model = config.visionModel || config.model;
+    const response = await callAI(
+      config,
+      config.extractPrompt,
+      [
+        { type: "text", text: "请识别并提取这张图片中的全部题目，按要求输出 JSON。" },
+        { type: "image", data: input.imageBase64, mimeType: input.imageMime },
+      ],
+      { model }
+    );
+    collectQuestions(response, drafts, warnings);
+    return { drafts, warnings };
+  }
+
+  const chunks = splitText(input.text || "", 8000, 200).slice(0, 10);
+  if (chunks.length === 0) return { drafts, warnings };
+  for (let index = 0; index < chunks.length; index++) {
+    const prompt =
+      chunks.length > 1
+        ? `以下是一份题库文档的第 ${index + 1}/${chunks.length} 部分，请提取其中的全部题目。\n\n${chunks[index]}`
+        : chunks[index];
+    const response = await callAI(config, config.extractPrompt, [{ type: "text", text: prompt }]);
+    collectQuestions(response, drafts, warnings);
+  }
+
+  const seen = new Set<string>();
+  const unique = drafts.filter((draft) => {
+    const fingerprint = questionFingerprint(draft.type, draft.content, normalizeOptions(draft.options));
+    if (seen.has(fingerprint)) return false;
+    seen.add(fingerprint);
+    return true;
+  });
+  return { drafts: unique, warnings };
+}
+
+function collectQuestions(response: string, drafts: ImportDraft[], warnings: string[]) {
+  const parsed = extractJsonFromText(response);
+  if (!parsed) {
+    warnings.push("AI 返回内容无法解析为 JSON，已跳过该段内容");
+    return;
+  }
+  let list: unknown[] = [];
+  if (Array.isArray(parsed)) list = parsed;
+  else if (parsed && typeof parsed === "object") {
+    const obj = parsed as Record<string, unknown>;
+    if (Array.isArray(obj.questions)) list = obj.questions;
+    else if (Array.isArray(obj.data)) list = obj.data;
+    else list = [obj];
+  }
+  let skipped = 0;
+  for (const item of list) {
+    if (!item || typeof item !== "object") {
+      skipped++;
+      continue;
+    }
+    const draft = normalizeAIDraft(item as Record<string, unknown>);
+    if (draft) drafts.push(draft);
+    else skipped++;
+  }
+  if (skipped > 0) warnings.push(`有 ${skipped} 道题因格式不完整被跳过`);
+}
+
+/** 依据题目与知识片段调用 AI 生成解析；无依据时返回空字符串。 */
+export async function generateAnalysisWithAI(
+  config: AIConfig,
+  question: { type: string; content: string; options: unknown },
+  context: string
+): Promise<string> {
+  const typeLabels: Record<string, string> = {
+    single: "单选题",
+    multiple: "多选题",
+    judge: "判断题",
+    fill: "填空题",
+    qa: "问答题",
+  };
+  const optionText = Array.isArray(question.options)
+    ? (question.options as Array<{ key: string; text: string }>)
+        .map((option) => `${option.key}. ${option.text}`)
+        .join("\n")
+    : "";
+  const prompt = `【题目类型】${typeLabels[question.type] || question.type}
+【题干】${question.content}
+${optionText ? `【选项】\n${optionText}\n` : ""}
+【参考资料】
+${context || "（无相关资料）"}`;
+
+  const response = await callAI(config, config.analysisPrompt, [{ type: "text", text: prompt }], {
+    maxTokens: 1024,
+  });
+  const parsed = extractJsonFromText(response);
+  if (parsed && typeof parsed === "object") {
+    const analysis = (parsed as Record<string, unknown>).analysis;
+    return typeof analysis === "string" ? analysis.trim() : "";
+  }
+  const fallback = response.replace(/```(?:json)?/gi, "").replace(/```/g, "").trim();
+  return fallback.startsWith("{") ? "" : fallback;
+}
+
+/** 依据题干关键词从知识库分块中挑选最相关的若干片段。 */
+export function selectRelevantChunks(
+  questionText: string,
+  chunks: Array<{ content: string }>,
+  limit = 3,
+  maxLength = 6000
+): string {
+  const normalize = (value: string) => value.replace(/\s/g, "").toLowerCase();
+  const target = normalize(questionText);
+  const targetGrams = new Set<string>();
+  for (let i = 0; i < target.length - 1; i++) targetGrams.add(target.slice(i, i + 2));
+
+  const scored = chunks.map((chunk, index) => {
+    const content = normalize(chunk.content);
+    let score = 0;
+    for (const gram of targetGrams) {
+      if (content.includes(gram)) score++;
+    }
+    return { chunk, index, score };
+  });
+  scored.sort((a, b) => b.score - a.score);
+
+  const selected = scored.slice(0, Math.max(1, limit)).sort((a, b) => a.index - b.index);
+  let total = "";
+  for (const item of selected) {
+    if (total.length + item.chunk.content.length > maxLength) {
+      total += item.chunk.content.slice(0, Math.max(0, maxLength - total.length));
+      break;
+    }
+    total += `${total ? "\n---\n" : ""}${item.chunk.content}`;
+  }
+  return total;
+}

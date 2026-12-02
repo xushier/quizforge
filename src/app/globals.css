@@ -1,0 +1,157 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 220 25% 97%;
+    --foreground: 224 28% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 224 28% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 28% 12%;
+    --primary: 221 83% 53%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 16% 95%;
+    --secondary-foreground: 224 22% 22%;
+    --muted: 220 16% 95%;
+    --muted-foreground: 220 9% 45%;
+    --accent: 220 16% 94%;
+    --accent-foreground: 224 22% 20%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 58% 38%;
+    --success-foreground: 0 0% 100%;
+    --warning: 32 92% 46%;
+    --warning-foreground: 0 0% 100%;
+    --border: 220 14% 90%;
+    --input: 220 14% 88%;
+    --ring: 221 83% 53%;
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 224 30% 8%;
+    --foreground: 220 18% 94%;
+    --card: 224 26% 11%;
+    --card-foreground: 220 18% 94%;
+    --popover: 224 26% 11%;
+    --popover-foreground: 220 18% 94%;
+    --primary: 217 85% 62%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 223 22% 16%;
+    --secondary-foreground: 220 16% 90%;
+    --muted: 223 22% 16%;
+    --muted-foreground: 220 10% 62%;
+    --accent: 223 22% 18%;
+    --accent-foreground: 220 16% 92%;
+    --destructive: 0 65% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 50% 45%;
+    --success-foreground: 0 0% 100%;
+    --warning: 35 90% 52%;
+    --warning-foreground: 0 0% 8%;
+    --border: 223 20% 19%;
+    --input: 223 20% 22%;
+    --ring: 217 85% 62%;
+  }
+
+  :root[data-theme-color="violet"] {
+    --primary: 262 83% 58%;
+    --ring: 262 83% 58%;
+  }
+  :root[data-theme-color="emerald"] {
+    --primary: 160 84% 33%;
+    --ring: 160 84% 33%;
+  }
+  .dark[data-theme-color="emerald"] {
+    --primary: 158 64% 46%;
+    --ring: 158 64% 46%;
+  }
+  :root[data-theme-color="orange"] {
+    --primary: 21 90% 48%;
+    --ring: 21 90% 48%;
+  }
+  .dark[data-theme-color="orange"] {
+    --primary: 24 94% 55%;
+    --ring: 24 94% 55%;
+  }
+  :root[data-theme-color="rose"] {
+    --primary: 346 77% 50%;
+    --ring: 346 77% 50%;
+  }
+  .dark[data-theme-color="rose"] {
+    --primary: 347 83% 60%;
+    --ring: 347 83% 60%;
+  }
+  :root[data-theme-color="cyan"] {
+    --primary: 192 91% 36%;
+    --ring: 192 91% 36%;
+  }
+  .dark[data-theme-color="cyan"] {
+    --primary: 188 86% 47%;
+    --ring: 188 86% 47%;
+  }
+  :root[data-theme-color="amber"] {
+    --primary: 35 92% 40%;
+    --ring: 35 92% 40%;
+  }
+  .dark[data-theme-color="amber"] {
+    --primary: 38 92% 50%;
+    --ring: 38 92% 50%;
+  }
+  :root[data-theme-color="indigo"] {
+    --primary: 243 75% 59%;
+    --ring: 243 75% 59%;
+  }
+  :root[data-theme-color="indigo"] {
+    --primary: 243 75% 59%;
+    --ring: 243 75% 59%;
+  }
+  .dark[data-theme-color="indigo"] {
+    --primary: 239 84% 67%;
+    --ring: 239 84% 67%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  ::selection {
+    @apply bg-primary/20;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--border));
+    border-radius: 9999px;
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+  .card-gradient {
+    background-image: radial-gradient(circle at 0% 0%, hsl(var(--primary) / 0.08), transparent 55%);
+  }
+}
+
+.ProseMirror:focus {
+  outline: none;
+}

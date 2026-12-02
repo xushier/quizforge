@@ -1,0 +1,269 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bookmark,
+  Flag,
+  Maximize,
+  Minimize,
+  Send,
+  Star,
+  Timer,
+  ListChecks,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { formatDuration } from "@/lib/utils";
+import { isQuestionAnswered } from "@/lib/question";
+import { apiRequest, toggleFavorite } from "@/lib/client";
+import type { QuestionDTO } from "@/lib/types";
+import { QuestionView } from "@/components/question-view";
+import { AnswerCard } from "@/components/answer-card";
+import { ReportDialog } from "@/components/report-dialog";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/misc";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/tabs";
+
+export function MockRunner({
+  attemptId,
+  questions,
+  initialAnswers,
+  endTime,
+  allowEarlySubmit,
+  showCard,
+}: {
+  attemptId: string;
+  questions: QuestionDTO[];
+  initialAnswers: Record<string, unknown>;
+  endTime: number;
+  allowEarlySubmit: boolean;
+  showCard?: boolean;
+}) {
+  const router = useRouter();
+  const [answers, setAnswers] = useState<Record<string, unknown>>(initialAnswers);
+  const [current, setCurrent] = useState(0);
+  const [marked, setMarked] = useState<Record<string, boolean>>({});
+  const [favorites, setFavorites] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(questions.map((question) => [question.id, !!question.favorite]))
+  );
+  const [remaining, setRemaining] = useState(() => Math.max(0, Math.round((endTime - Date.now()) / 1000)));
+  const [submitting, setSubmitting] = useState(false);
+  const [submitOpen, setSubmitOpen] = useState(false);
+  const [reportId, setReportId] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [cardOpen, setCardOpen] = useState(showCard !== false);
+  const submittedRef = useRef(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const answeredCount = useMemo(
+    () => questions.filter((question) => isQuestionAnswered(question.type, answers[question.id])).length,
+    [questions, answers]
+  );
+
+  const doSubmit = useCallback(
+    async (auto = false) => {
+      if (submittedRef.current) return;
+      submittedRef.current = true;
+      setSubmitting(true);
+      const result = await apiRequest(`/api/practice/attempts/${attemptId}/submit`, {
+        method: "POST",
+        body: JSON.stringify({ answers }),
+      });
+      if (!result.ok) {
+        submittedRef.current = false;
+        setSubmitting(false);
+        toast.error(result.error);
+        return;
+      }
+      toast.success(auto ? "考试时间到，已自动交卷" : "交卷成功");
+      if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+      router.push(`/practice/result/${attemptId}`);
+      router.refresh();
+    },
+    [answers, attemptId, router]
+  );
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const next = Math.max(0, Math.round((endTime - Date.now()) / 1000));
+      setRemaining(next);
+      if (next <= 0) void doSubmit(true);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [endTime, doSubmit]);
+
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onChange);
+    onChange();
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  useEffect(() => {
+    const handler = (event: BeforeUnloadEvent) => {
+      if (!submittedRef.current) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, []);
+
+  function updateAnswer(questionId: string, value: unknown) {
+    const next = { ...answers, [questionId]: value };
+    setAnswers(next);
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      void apiRequest(`/api/practice/attempts/${attemptId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ answers: { [questionId]: value } }),
+      });
+    }, 700);
+  }
+
+  async function favorite(questionId: string) {
+    const result = await toggleFavorite(questionId);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    setFavorites((prev) => ({ ...prev, [questionId]: result.data.favorite }));
+    toast.success(result.data.favorite ? "已收藏" : "已取消收藏");
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {
+      toast.error("当前浏览器不支持全屏，请使用 F11 手动进入全屏");
+    }
+  }
+
+  const question = questions[current];
+  const unanswered = questions.length - answeredCount;
+  const timeLow = remaining <= 300;
+
+  return (
+    <div className="min-h-[80vh]">
+      <div className="sticky top-16 z-10 -mx-4 mb-4 border-b bg-background/95 px-4 py-3 backdrop-blur lg:-mx-8 lg:px-8">
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge variant="soft">模拟考试</Badge>
+          <div className={cn("flex items-center gap-1.5 text-sm font-semibold tabular-nums", timeLow && "text-destructive")}>
+            <Timer className="h-4 w-4" />
+            剩余 {formatDuration(remaining)}
+          </div>
+          <div className="text-sm text-muted-foreground">
+            已答 {answeredCount}/{questions.length}
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => setCardOpen((value) => !value)} className="lg:hidden">
+              <ListChecks /> 答题卡
+            </Button>
+            <Button variant="outline" size="iconSm" onClick={() => void toggleFullscreen()} title="全屏">
+              {isFullscreen ? <Minimize /> : <Maximize />}
+            </Button>
+            <Button size="sm" onClick={() => setSubmitOpen(true)} disabled={submitting}>
+              <Send /> 交卷
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
+        <div>
+          {question && (
+            <QuestionView
+              question={{ ...question, favorite: favorites[question.id] }}
+              index={current}
+              total={questions.length}
+              value={answers[question.id]}
+              onChange={(value) => updateAnswer(question.id, value)}
+              marked={marked[question.id]}
+              onToggleMark={() => setMarked((prev) => ({ ...prev, [question.id]: !prev[question.id] }))}
+              onToggleFavorite={() => void favorite(question.id)}
+              onReport={() => setReportId(question.id)}
+            />
+          )}
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <Button variant="outline" onClick={() => setCurrent((prev) => Math.max(0, prev - 1))} disabled={current === 0}>
+              <ArrowLeft /> 上一题
+            </Button>
+            <Button
+              variant={marked[question?.id] ? "default" : "secondary"}
+              onClick={() => setMarked((prev) => ({ ...prev, [question.id]: !prev[question.id] }))}
+            >
+              <Bookmark className={cn(marked[question?.id] && "fill-current")} />
+              {marked[question?.id] ? "取消标记" : "标记本题"}
+            </Button>
+            <Button
+              onClick={() => setCurrent((prev) => Math.min(questions.length - 1, prev + 1))}
+              disabled={current >= questions.length - 1}
+            >
+              下一题 <ArrowRight />
+            </Button>
+          </div>
+        </div>
+
+        <aside className={cn("rounded-xl border bg-card p-4", cardOpen ? "block" : "hidden lg:block")}>
+          <p className="mb-3 text-sm font-semibold">答题卡</p>
+          <AnswerCard
+            questions={questions}
+            answers={answers}
+            marked={marked}
+            current={current}
+            onJump={(index) => {
+              setCurrent(index);
+              if (window.innerWidth < 1024) setCardOpen(false);
+            }}
+          />
+        </aside>
+      </div>
+
+      <AlertDialog open={submitOpen} onOpenChange={setSubmitOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认交卷？</AlertDialogTitle>
+            <AlertDialogDescription>
+              已答 {answeredCount} 道，未答 {unanswered} 道。交卷后不可修改答案。
+              {!allowEarlySubmit && remaining > 0 && " 本场考试不允许提前交卷。"}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>继续答题</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!allowEarlySubmit && remaining > 0) {
+                  toast.error("本场模拟考试不允许提前交卷");
+                  return;
+                }
+                void doSubmit(false);
+              }}
+            >
+              确认交卷
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <ReportDialog questionId={reportId} open={!!reportId} onOpenChange={(open) => !open && setReportId(null)} />
+    </div>
+  );
+}

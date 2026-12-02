@@ -1,0 +1,21 @@
+services:
+  quizforge:
+    image: ghcr.io/xushier/quizforge:latest
+    build: .
+    container_name: quizforge
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: "file:/app/data/quizforge.db"
+      # 首次启动创建的管理员账号，创建后修改环境变量不会覆盖已有密码
+      ADMIN_USERNAME: "admin"
+      ADMIN_PASSWORD: "admin123"
+      # 使用 HTTPS 反向代理时设为 1
+      COOKIE_SECURE: "0"
+      TZ: "Asia/Shanghai"
+    volumes:
+      - quizforge-data:/app/data
+
+volumes:
+  quizforge-data:
