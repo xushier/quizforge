@@ -157,6 +157,49 @@ export function extractJsonFromText(text: string): unknown | null {
   return null;
 }
 
+/** 从被截断或部分损坏的 JSON 文本中，逐个抢救完整的题目对象。 */
+function salvageQuestionObjects(text: string): Record<string, unknown>[] {
+  const cleaned = text.replace(/```json/gi, "").replace(/```/g, "");
+  const keyIndex = cleaned.search(/"questions"\s*:\s*\[/i);
+  const arrayStart = keyIndex >= 0 ? cleaned.indexOf("[", keyIndex) : cleaned.indexOf("[");
+  if (arrayStart < 0) return [];
+
+  const results: Record<string, unknown>[] = [];
+  let depth = 0;
+  let objectStart = -1;
+  let inString = false;
+  let escaped = false;
+
+  for (let i = arrayStart + 1; i < cleaned.length; i++) {
+    const char = cleaned[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') inString = true;
+    else if (char === "{") {
+      if (depth === 0) objectStart = i;
+      depth++;
+    } else if (char === "}") {
+      if (depth > 0) {
+        depth--;
+        if (depth === 0 && objectStart >= 0) {
+          const parsed = tryParseJson(cleaned.slice(objectStart, i + 1));
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            results.push(parsed as Record<string, unknown>);
+          }
+          objectStart = -1;
+        }
+      }
+    } else if (char === "]" && depth === 0) {
+      break;
+    }
+  }
+  return results;
+}
+
 export async function testAIConnection(config: AIConfig): Promise<string> {
   return callAI(config, "你是一个连通性测试助手。", [{ type: "text", text: "请只回复：OK" }], {
     maxTokens: 16,
@@ -209,8 +252,12 @@ export async function extractQuestionsWithAI(
     return { drafts, warnings };
   }
 
-  const chunks = splitText(input.text || "", 8000, 200).slice(0, 10);
-  if (chunks.length === 0) return { drafts, warnings };
+  const allChunks = splitText(input.text || "", 5000, 300);
+  if (allChunks.length === 0) return { drafts, warnings };
+  const chunks = allChunks.slice(0, 20);
+  if (allChunks.length > chunks.length) {
+    warnings.push(`文档较长，本次仅处理前 ${chunks.length}/${allChunks.length} 部分，其余内容请拆分后上传`);
+  }
   for (let index = 0; index < chunks.length; index++) {
     const prompt =
       chunks.length > 1
@@ -232,18 +279,33 @@ export async function extractQuestionsWithAI(
 
 function collectQuestions(response: string, drafts: ImportDraft[], warnings: string[]) {
   const parsed = extractJsonFromText(response);
-  if (!parsed) {
-    warnings.push("AI 返回内容无法解析为 JSON，已跳过该段内容");
-    return;
-  }
-  let list: unknown[] = [];
-  if (Array.isArray(parsed)) list = parsed;
-  else if (parsed && typeof parsed === "object") {
+  let list: unknown[] | null = null;
+  if (Array.isArray(parsed)) {
+    list = parsed;
+  } else if (parsed && typeof parsed === "object") {
     const obj = parsed as Record<string, unknown>;
     if (Array.isArray(obj.questions)) list = obj.questions;
     else if (Array.isArray(obj.data)) list = obj.data;
-    else list = [obj];
   }
+
+  // 回复被截断或整体 JSON 无效时，逐题抢救其中已完整输出的对象
+  if (!list) {
+    const salvaged = salvageQuestionObjects(response);
+    if (salvaged.length > 0) {
+      list = salvaged;
+      warnings.push(`AI 输出不完整（可能超出长度限制或被截断），已提取其中 ${salvaged.length} 道完整题目`);
+    }
+  }
+
+  if (!list) {
+    if (parsed && typeof parsed === "object") {
+      list = [parsed];
+    } else {
+      warnings.push("AI 返回内容无法解析为 JSON，已跳过该段内容");
+      return;
+    }
+  }
+
   let skipped = 0;
   for (const item of list) {
     if (!item || typeof item !== "object") {
