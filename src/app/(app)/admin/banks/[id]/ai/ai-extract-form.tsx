@@ -36,9 +36,9 @@ export function AIExtractForm({ bankId }: { bankId: string }) {
         toast.error(data.error || "AI 提取失败");
         return;
       }
-      setDrafts(data.data.drafts || []);
-      setWarnings(data.data.warnings || []);
-      toast.success(`AI 识别出 ${data.data.drafts?.length || 0} 道题目`);
+      setDrafts(data.drafts || []);
+      setWarnings(data.warnings || []);
+      toast.success(`AI 识别出 ${data.drafts?.length || 0} 道题目`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "请求失败");
     } finally {

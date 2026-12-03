@@ -84,7 +84,7 @@ export function ProfileForms({
     try {
       const response = await fetch("/api/push/public-key");
       const data = await response.json();
-      if (!data.data?.enabled) {
+      if (!data.enabled) {
         toast.error("管理员尚未启用 WebPush（未配置 VAPID 密钥）");
         return;
       }
@@ -97,7 +97,7 @@ export function ProfileForms({
       await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(data.data.publicKey) as unknown as BufferSource,
+        applicationServerKey: urlBase64ToUint8Array(data.publicKey) as unknown as BufferSource,
       });
       const result = await apiRequest("/api/push/subscribe", {
         method: "POST",

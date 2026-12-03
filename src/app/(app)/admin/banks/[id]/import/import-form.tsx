@@ -71,10 +71,10 @@ export function ImportForm({ bankId }: { bankId: string }) {
       toast.error(data.error || "文件解析失败");
       return;
     }
-    setPreview(data.data.preview);
-    setSummary(data.data.summary);
+    setPreview(data.preview);
+    setSummary(data.summary);
     setDecisions({});
-    setStrategy(data.data.summary.conflict > 0 ? "manual" : "old");
+    setStrategy(data.summary.conflict > 0 ? "manual" : "old");
   }
 
   async function doImport() {

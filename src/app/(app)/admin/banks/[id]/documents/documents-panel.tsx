@@ -51,7 +51,7 @@ export function DocumentsPanel({
       toast.error(data.error || "上传失败");
       return;
     }
-    toast.success(`文档已上传，已切分为 ${data.data.document.chunkCount} 个知识片段`);
+    toast.success(`文档已上传，已切分为 ${data.document.chunkCount} 个知识片段`);
     router.refresh();
   }
 
