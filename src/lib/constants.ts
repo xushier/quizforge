@@ -1,5 +1,5 @@
 export const APP_NAME = "QuizForge";
-export const APP_VERSION = "1.2.0";
+export const APP_VERSION = "1.3.0";
 export const APP_AUTHOR = "段松博";
 export const APP_REPO = "https://github.com/xushier/quizforge";
 export const APP_DESCRIPTION = "通用题库与考试系统";
@@ -222,6 +222,17 @@ export const MODE_LABELS: Record<string, string> = {
 };
 
 export const CHANGELOG = [
+  {
+    version: "1.3.0",
+    date: "2026-12-03",
+    changes: [
+      "练习答题新增「答题后自动切换」开关：单选/判断答完自动跳题，多选停止作答 5 秒后跳题，填空/简答保持手动",
+      "练习设置支持选择题型，未选题型不参与抽取",
+      "取消单次练习 500 题上限，最多可按所选题型的全部可用题量练习",
+      "AI 生成解析改为连续批量生成：3 题并发、自动循环处理剩余题目并实时显示进度，不再每次只生成几条",
+      "侧边栏折叠按钮移至侧边栏右边界与顶栏底边交界处",
+    ],
+  },
   {
     version: "1.2.0",
     date: "2026-12-03",

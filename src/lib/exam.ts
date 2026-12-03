@@ -60,9 +60,18 @@ export async function pickQuestionsForSections(bankIds: string[], sections: Exam
   return { items, missing };
 }
 
-export async function pickPracticeQuestions(bankId: string, limit: number, shuffleQuestions: boolean) {
+export async function pickPracticeQuestions(
+  bankId: string,
+  limit: number,
+  shuffleQuestions: boolean,
+  types: QuestionType[] = []
+) {
   const pool = await prisma.question.findMany({
-    where: { bankId, status: "active" },
+    where: {
+      bankId,
+      status: "active",
+      ...(types.length > 0 ? { type: { in: types } } : {}),
+    },
   });
   const sorted = pool.sort(
     (a, b) =>

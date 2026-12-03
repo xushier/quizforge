@@ -289,7 +289,7 @@ export function AppShell({
             onClick={toggleCollapsed}
             aria-label={collapsed ? "展开侧边栏" : "折叠侧边栏"}
             title={collapsed ? "展开侧边栏" : "折叠侧边栏"}
-            className="absolute -right-3 top-20 hidden h-6 w-6 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm transition-colors hover:text-foreground lg:flex"
+            className="absolute -right-3 top-16 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm transition-colors hover:text-foreground lg:flex"
           >
             {collapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
           </button>

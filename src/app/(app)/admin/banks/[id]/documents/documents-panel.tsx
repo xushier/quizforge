@@ -70,24 +70,45 @@ export function DocumentsPanel({
 
   async function generate() {
     setGenerating(true);
-    const result = await apiRequest<{
-      processed: number;
-      updated: number;
-      skipped: number;
-      remaining: number;
-      errors: string[];
-    }>(`/api/admin/banks/${bankId}/generate-analysis`, {
-      method: "POST",
-      body: JSON.stringify({ limit: 8 }),
-    });
-    setGenerating(false);
-    if (!result.ok) {
-      toast.error(result.error);
-      return;
+    setProgress(null);
+    let processed = 0;
+    let updatedTotal = 0;
+    let skippedTotal = 0;
+    let remaining = emptyAnalysisCount;
+    try {
+      while (remaining > 0) {
+        const result = await apiRequest<{
+          processed: number;
+          updated: number;
+          skipped: number;
+          remaining: number;
+          errors: string[];
+        }>(`/api/admin/banks/${bankId}/generate-analysis`, {
+          method: "POST",
+          body: JSON.stringify({ limit: 30 }),
+        });
+        if (!result.ok) {
+          toast.error(result.error);
+          break;
+        }
+        processed += result.data.processed;
+        updatedTotal += result.data.updated;
+        skippedTotal += result.data.skipped;
+        remaining = result.data.remaining;
+        setProgress({ processed, updated: updatedTotal, skipped: skippedTotal, remaining });
+        if (result.data.updated === 0) {
+          const detail = result.data.errors[0] ? `：${result.data.errors[0]}` : "";
+          toast.warning(`AI 未返回新的解析${detail}`);
+          break;
+        }
+      }
+      if (remaining === 0) {
+        toast.success(`解析生成完成，共写入 ${updatedTotal} 条`);
+      }
+    } finally {
+      setGenerating(false);
+      router.refresh();
     }
-    setProgress(result.data);
-    toast.success(`本次处理 ${result.data.processed} 道题，成功写入 ${result.data.updated} 条解析`);
-    router.refresh();
   }
 
   return (
@@ -152,10 +173,16 @@ export function DocumentsPanel({
           {progress && (
             <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
               <p>
-                本次处理 {progress.processed} 道题，成功写入 {progress.updated} 条解析，跳过 {progress.skipped} 道，
+                已处理 {progress.processed} 道题，成功写入 {progress.updated} 条解析，跳过 {progress.skipped} 道，
                 剩余 {progress.remaining} 道待处理。
               </p>
-              {progress.remaining > 0 && <p className="mt-1 text-xs text-muted-foreground">可再次点击生成，继续处理剩余题目。</p>}
+              {generating ? (
+                <p className="mt-1 text-xs text-muted-foreground">正在继续生成，请保持页面打开…</p>
+              ) : (
+                progress.remaining > 0 && (
+                  <p className="mt-1 text-xs text-muted-foreground">已停止，可再次点击生成继续处理剩余题目。</p>
+                )
+              )}
             </div>
           )}
 

@@ -3,6 +3,7 @@ import { fail, ok, readJson, requireApiUser } from "@/lib/api";
 import { canAccessBank } from "@/lib/access";
 import { pickPracticeQuestions, pickQuestionsForSections, loadQaConfig } from "@/lib/exam";
 import { makeOptionOrder, normalizeType, parseOptions } from "@/lib/question";
+import type { QuestionType } from "@/lib/constants";
 import type { ExamSection, PracticeConfig } from "@/lib/types";
 
 export async function POST(request: Request) {
@@ -15,6 +16,7 @@ export async function POST(request: Request) {
     bankIds?: string[];
     shuffleQuestions?: boolean;
     limit?: number;
+    types?: string[];
     shuffleOptions?: boolean;
     sections?: ExamSection[];
     duration?: number;
@@ -91,10 +93,19 @@ export async function POST(request: Request) {
   const bank = await prisma.questionBank.findUnique({ where: { id: bankId } });
   if (!bank) return fail("题库不存在", 404);
 
-  const limit = Math.min(500, Math.max(1, Math.trunc(Number(body.limit) || 30)));
+  const limit = Math.max(1, Math.trunc(Number(body.limit) || 30));
   const shuffleQuestions = body.shuffleQuestions === true;
-  const questions = await pickPracticeQuestions(bankId, limit, shuffleQuestions);
-  if (questions.length === 0) return fail("该题库暂无可用题目");
+  const types = Array.isArray(body.types)
+    ? [
+        ...new Set(
+          body.types
+            .map((type) => normalizeType(String(type)))
+            .filter((type): type is QuestionType => type !== null)
+        ),
+      ]
+    : [];
+  const questions = await pickPracticeQuestions(bankId, limit, shuffleQuestions, types);
+  if (questions.length === 0) return fail("所选题型暂无可用题目");
 
   const optionOrders: Record<string, string[]> = {};
   for (const question of questions) {

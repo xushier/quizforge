@@ -108,7 +108,7 @@ export default async function BankPracticePage({
           defaultCount={Number(settings["practice.defaultCount"] || 30)}
           defaultShuffleOptions={settings["practice.defaultShuffleOptions"] !== "false"}
           initialMode={initialMode}
-          maxCount={total}
+          typeCounts={counts}
         />
       </div>
     </div>

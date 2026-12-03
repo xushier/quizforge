@@ -1,35 +1,56 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Play, Shuffle } from "lucide-react";
 import { apiRequest } from "@/lib/client";
+import { QUESTION_TYPES, TYPE_LABELS, type QuestionType } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Label, Select, Switch } from "@/components/ui/form";
+import { Checkbox, Input, Label, Select, Switch } from "@/components/ui/form";
 
 export function PracticeConfigForm({
   bankId,
   defaultCount,
   defaultShuffleOptions,
   initialMode,
-  maxCount,
+  typeCounts,
 }: {
   bankId: string;
   defaultCount: number;
   defaultShuffleOptions: boolean;
   initialMode: "practice" | "recite";
-  maxCount: number;
+  typeCounts: Record<string, number>;
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<"practice" | "recite">(initialMode);
   const [shuffleQuestions, setShuffleQuestions] = useState(false);
-  const [limit, setLimit] = useState(Math.min(defaultCount, maxCount));
+  const [types, setTypes] = useState<QuestionType[]>(() =>
+    QUESTION_TYPES.filter((type) => (typeCounts[type] || 0) > 0)
+  );
+  const [limit, setLimit] = useState(Math.max(1, defaultCount));
   const [shuffleOptions, setShuffleOptions] = useState(defaultShuffleOptions);
   const [loading, setLoading] = useState(false);
 
+  const availableCount = useMemo(
+    () => types.reduce((sum, type) => sum + (typeCounts[type] || 0), 0),
+    [types, typeCounts]
+  );
+
+  useEffect(() => {
+    setLimit((prev) => Math.max(1, Math.min(prev || 1, Math.max(1, availableCount))));
+  }, [availableCount]);
+
+  function toggleType(type: QuestionType) {
+    setTypes((prev) => (prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]));
+  }
+
   async function start() {
+    if (types.length === 0) {
+      toast.error("请至少选择一种题型");
+      return;
+    }
     setLoading(true);
     const result = await apiRequest<{ attemptId: string }>("/api/practice/attempts", {
       method: "POST",
@@ -37,7 +58,8 @@ export function PracticeConfigForm({
         mode,
         bankIds: [bankId],
         shuffleQuestions,
-        limit: Math.max(1, Math.min(maxCount, Number(limit) || defaultCount)),
+        types,
+        limit: Math.max(1, Math.min(availableCount, Number(limit) || availableCount)),
         shuffleOptions,
       }),
     });
@@ -78,12 +100,43 @@ export function PracticeConfigForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="limit">题目数量（最多 {maxCount} 道）</Label>
+          <Label>练习题型</Label>
+          <div className="grid grid-cols-2 gap-2">
+            {QUESTION_TYPES.map((type) => {
+              const count = typeCounts[type] || 0;
+              const checked = types.includes(type);
+              return (
+                <label
+                  key={type}
+                  className={`flex items-center gap-2 rounded-lg border p-2.5 text-sm transition-colors ${
+                    count === 0
+                      ? "cursor-not-allowed opacity-50"
+                      : checked
+                        ? "cursor-pointer border-primary bg-primary/5"
+                        : "cursor-pointer hover:bg-accent/60"
+                  }`}
+                >
+                  <Checkbox
+                    checked={checked}
+                    disabled={count === 0}
+                    onCheckedChange={() => toggleType(type)}
+                  />
+                  <span className="flex-1">{TYPE_LABELS[type]}</span>
+                  <span className="text-xs text-muted-foreground">{count}</span>
+                </label>
+              );
+            })}
+          </div>
+          <p className="text-xs text-muted-foreground">仅抽取所选题型的题目，未选择则不参与练习</p>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="limit">题目数量（最多 {availableCount} 道）</Label>
           <Input
             id="limit"
             type="number"
             min={1}
-            max={maxCount}
+            max={availableCount}
             value={limit}
             onChange={(event) => setLimit(Number(event.target.value))}
           />

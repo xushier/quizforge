@@ -15,9 +15,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const config = await getAIConfig();
   if (!config) return fail("请先在系统设置中配置 AI 接口");
+  const aiConfig = config;
 
   const body = await readJson<{ limit?: number }>(request);
-  const limit = Math.min(20, Math.max(1, Number(body.limit) || 8));
+  const limit = Math.min(100, Math.max(1, Math.trunc(Number(body.limit) || 40)));
 
   const chunks = await prisma.knowledgeChunk.findMany({
     where: { document: { bankId: id } },
@@ -31,39 +32,48 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     take: limit,
     orderBy: { createdAt: "asc" },
   });
-  const totalEmpty = await prisma.question.count({
-    where: { bankId: id, status: "active", analysis: "" },
-  });
 
   let updated = 0;
   let skipped = 0;
   const errors: string[] = [];
 
-  for (const question of questions) {
-    try {
-      const options = parseOptions(question.options);
-      const questionText = `${question.content}\n${options.map((option) => `${option.key}. ${option.text}`).join("\n")}`;
-      const context = selectRelevantChunks(questionText, chunks, 3, 6000);
-      const analysis = await generateAnalysisWithAI(
-        config,
-        { type: question.type, content: question.content, options },
-        context
-      );
-      if (analysis.trim()) {
-        await prisma.question.update({
-          where: { id: question.id },
-          data: { analysis: analysis.trim().slice(0, 4000) },
-        });
-        updated++;
-      } else {
+  let cursor = 0;
+  async function worker() {
+    while (true) {
+      const index = cursor++;
+      if (index >= questions.length) return;
+      const question = questions[index];
+      try {
+        const options = parseOptions(question.options);
+        const questionText = `${question.content}\n${options.map((option) => `${option.key}. ${option.text}`).join("\n")}`;
+        const context = selectRelevantChunks(questionText, chunks, 3, 6000);
+        const analysis = await generateAnalysisWithAI(
+          aiConfig,
+          { type: question.type, content: question.content, options },
+          context
+        );
+        if (analysis.trim()) {
+          await prisma.question.update({
+            where: { id: question.id },
+            data: { analysis: analysis.trim().slice(0, 4000) },
+          });
+          updated++;
+        } else {
+          skipped++;
+        }
+      } catch (error) {
         skipped++;
+        errors.push(error instanceof Error ? error.message : "未知错误");
       }
-    } catch (error) {
-      errors.push(error instanceof Error ? error.message : "未知错误");
     }
   }
 
-  const remaining = Math.max(0, totalEmpty - updated - skipped);
+  // 并发处理，避免逐题串行等待
+  await Promise.all(Array.from({ length: Math.min(3, questions.length) }, () => worker()));
+
+  const remaining = await prisma.question.count({
+    where: { bankId: id, status: "active", analysis: "" },
+  });
 
   return ok({
     processed: questions.length,

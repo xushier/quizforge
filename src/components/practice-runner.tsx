@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, CheckCircle2, Flag, Star } from "lucide-react";
@@ -10,7 +10,13 @@ import { apiRequest, toggleFavorite } from "@/lib/client";
 import { QuestionView } from "@/components/question-view";
 import { ReportDialog } from "@/components/report-dialog";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/form";
 import { Progress, PageHeader } from "@/components/ui/misc";
+
+const AUTO_ADVANCE_KEY = "quizforge.practice.autoAdvance";
+
+/** 多选题停止作答后自动切换下一题的等待时间（毫秒） */
+const MULTIPLE_ADVANCE_DELAY = 5000;
 
 interface GradeResponse {
   correct: boolean;
@@ -45,6 +51,37 @@ export function PracticeRunner({
   );
   const [reportId, setReportId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [autoAdvance, setAutoAdvance] = useState(true);
+  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setAutoAdvance(window.localStorage.getItem(AUTO_ADVANCE_KEY) !== "0");
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (advanceTimer.current) clearTimeout(advanceTimer.current);
+    },
+    []
+  );
+
+  function clearAdvanceTimer() {
+    if (advanceTimer.current) {
+      clearTimeout(advanceTimer.current);
+      advanceTimer.current = null;
+    }
+  }
+
+  function toggleAutoAdvance(value: boolean) {
+    setAutoAdvance(value);
+    window.localStorage.setItem(AUTO_ADVANCE_KEY, value ? "1" : "0");
+    if (!value) clearAdvanceTimer();
+  }
+
+  function goTo(index: number) {
+    clearAdvanceTimer();
+    setCurrent(Math.max(0, Math.min(questions.length - 1, index)));
+  }
 
   const answeredCount = useMemo(
     () => questions.filter((question) => isQuestionAnswered(question.type, answers[question.id])).length,
@@ -75,6 +112,7 @@ export function PracticeRunner({
   }
 
   async function submit() {
+    clearAdvanceTimer();
     setSubmitting(true);
     const result = await apiRequest(`/api/practice/attempts/${attemptId}/submit`, {
       method: "POST",
@@ -99,6 +137,22 @@ export function PracticeRunner({
       return next;
     });
     setRevealed((prev) => ({ ...prev, [questionId]: false }));
+
+    clearAdvanceTimer();
+    const target = questions[current];
+    if (!autoAdvance || !target || target.id !== questionId) return;
+    if (!isQuestionAnswered(target.type, value)) return;
+    if (target.type === "single" || target.type === "judge") {
+      advanceTimer.current = setTimeout(() => {
+        advanceTimer.current = null;
+        setCurrent((prev) => Math.min(questions.length - 1, prev + 1));
+      }, 250);
+    } else if (target.type === "multiple") {
+      advanceTimer.current = setTimeout(() => {
+        advanceTimer.current = null;
+        setCurrent((prev) => Math.min(questions.length - 1, prev + 1));
+      }, MULTIPLE_ADVANCE_DELAY);
+    }
   }
 
   if (mode === "recite") {
@@ -146,6 +200,12 @@ export function PracticeRunner({
       <PageHeader
         title={`普通练习 · ${bankName}`}
         description={`共 ${questions.length} 道题，已作答 ${answeredCount} 道`}
+        actions={
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+            <Switch checked={autoAdvance} onCheckedChange={toggleAutoAdvance} />
+            <span className="whitespace-nowrap">答题后自动切换</span>
+          </label>
+        }
       />
       <div className="mb-4">
         <Progress value={((current + 1) / questions.length) * 100} />
@@ -185,7 +245,7 @@ export function PracticeRunner({
       )}
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <Button variant="outline" onClick={() => setCurrent((prev) => Math.max(0, prev - 1))} disabled={current === 0}>
+        <Button variant="outline" onClick={() => goTo(current - 1)} disabled={current === 0}>
           <ArrowLeft /> 上一题
         </Button>
         <div className="flex flex-wrap items-center gap-2">
@@ -201,7 +261,7 @@ export function PracticeRunner({
             </Button>
           )}
           {current < questions.length - 1 ? (
-            <Button onClick={() => setCurrent((prev) => Math.min(questions.length - 1, prev + 1))}>
+            <Button onClick={() => goTo(current + 1)}>
               下一题 <ArrowRight />
             </Button>
           ) : (
