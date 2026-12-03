@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, EmptyState } from "@/components/ui/misc";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox, Input, Label, Select, Switch, Textarea } from "@/components/ui/form";
+import { DateTimePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogContent,
@@ -663,11 +664,7 @@ function NoticesPanel({
             </div>
             <div className="space-y-2">
               <Label>失效时间（可选）</Label>
-              <Input
-                type="datetime-local"
-                value={expiresAt}
-                onChange={(event) => setExpiresAt(event.target.value)}
-              />
+              <DateTimePicker value={expiresAt} onChange={setExpiresAt} placeholder="长期有效" />
             </div>
           </div>
 

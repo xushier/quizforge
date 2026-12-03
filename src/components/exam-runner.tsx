@@ -43,6 +43,7 @@ export function ExamRunner({
   initialAnswers,
   endTime,
   allowEarlySubmit,
+  antiCheat,
 }: {
   examId: string;
   examTitle: string;
@@ -50,9 +51,10 @@ export function ExamRunner({
   initialAnswers: Record<string, unknown>;
   endTime: number;
   allowEarlySubmit: boolean;
+  antiCheat: boolean;
 }) {
   const router = useRouter();
-  useExamFocusMode();
+  useExamFocusMode(antiCheat);
   const [answers, setAnswers] = useState<Record<string, unknown>>(initialAnswers);
   const [current, setCurrent] = useState(0);
   const [marked, setMarked] = useState<Record<string, boolean>>({});
@@ -170,7 +172,12 @@ export function ExamRunner({
 
   return (
     <div className="min-h-[80vh]">
-      <div className="sticky top-0 z-10 -mx-4 mb-4 border-b bg-background/95 px-4 py-3 backdrop-blur lg:-mx-8 lg:px-8">
+      <div
+        className={cn(
+          "sticky z-10 -mx-4 mb-4 border-b bg-background/95 px-4 py-3 backdrop-blur lg:-mx-8 lg:px-8",
+          antiCheat ? "top-0" : "top-16"
+        )}
+      >
         <div className="flex flex-wrap items-center gap-3">
           <Badge variant="soft">正式考试</Badge>
           <span className="max-w-48 truncate text-sm font-medium">{examTitle}</span>

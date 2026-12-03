@@ -52,6 +52,7 @@ export default async function ExamTakePage({ params }: { params: Promise<{ id: s
       initialAnswers={safeJson<Record<string, unknown>>(participant.answers, {})}
       endTime={endTime}
       allowEarlySubmit={config.allowEarlySubmit}
+      antiCheat={config.antiCheat !== false}
     />
   );
 }

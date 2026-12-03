@@ -77,6 +77,7 @@ export default async function PracticeSessionPage({ params }: { params: Promise<
         initialAnswers={safeJson<Record<string, unknown>>(attempt.answers, {})}
         endTime={endTime}
         allowEarlySubmit={config.allowEarlySubmit !== false}
+        antiCheat={config.antiCheat === true}
       />
     );
   }

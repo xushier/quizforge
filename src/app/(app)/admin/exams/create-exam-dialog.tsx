@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CalendarPlus, Loader2 } from "lucide-react";
+import { CalendarPlus, Loader2, ShieldCheck } from "lucide-react";
 import { QUESTION_TYPES, TYPE_LABELS, autoSectionCounts, type QuestionType } from "@/lib/constants";
 import type { ExamSection } from "@/lib/types";
 import { apiRequest } from "@/lib/client";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Switch, Textarea } from "@/components/ui/form";
+import { DateTimePicker } from "@/components/ui/date-picker";
 import { Badge } from "@/components/ui/misc";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/form";
@@ -61,6 +62,7 @@ export function CreateExamDialog({
   const [duration, setDuration] = useState(60);
   const [allowEarlySubmit, setAllowEarlySubmit] = useState(true);
   const [shuffleOptions, setShuffleOptions] = useState(true);
+  const [antiCheat, setAntiCheat] = useState(true);
   const [startAt, setStartAt] = useState("");
   const [endAt, setEndAt] = useState("");
   const [groupIds, setGroupIds] = useState<string[]>([]);
@@ -149,6 +151,7 @@ export function CreateExamDialog({
           duration,
           allowEarlySubmit,
           shuffleOptions,
+          antiCheat,
           startAt: startAt ? new Date(startAt).toISOString() : new Date().toISOString(),
           endAt: endAt ? new Date(endAt).toISOString() : null,
           groupIds,
@@ -272,11 +275,11 @@ export function CreateExamDialog({
               </div>
               <div>
                 <Label className="mb-1 block">计划开始时间（留空为立即开始）</Label>
-                <Input type="datetime-local" value={startAt} onChange={(event) => setStartAt(event.target.value)} />
+                <DateTimePicker value={startAt} onChange={setStartAt} placeholder="立即开始" />
               </div>
               <div>
                 <Label className="mb-1 block">最晚入场时间（可选）</Label>
-                <Input type="datetime-local" value={endAt} onChange={(event) => setEndAt(event.target.value)} />
+                <DateTimePicker value={endAt} onChange={setEndAt} placeholder="不限" />
               </div>
               <div className="space-y-2">
                 <label className="flex items-center justify-between rounded-lg border p-3">
@@ -286,6 +289,12 @@ export function CreateExamDialog({
                 <label className="flex items-center justify-between rounded-lg border p-3">
                   <span className="text-sm">选项乱序</span>
                   <Switch checked={shuffleOptions} onCheckedChange={setShuffleOptions} />
+                </label>
+                <label className="flex items-center justify-between rounded-lg border p-3">
+                  <span className="flex items-center gap-1.5 text-sm">
+                    <ShieldCheck className="h-3.5 w-3.5" /> 防作弊模式
+                  </span>
+                  <Switch checked={antiCheat} onCheckedChange={setAntiCheat} />
                 </label>
               </div>
             </div>

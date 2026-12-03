@@ -14,6 +14,7 @@ export interface PracticeConfig {
   sections?: ExamSection[];
   duration?: number;
   allowEarlySubmit?: boolean;
+  antiCheat?: boolean;
   optionOrders?: Record<string, string[]>;
 }
 
@@ -28,6 +29,7 @@ export interface ExamConfig {
   duration: number;
   allowEarlySubmit: boolean;
   shuffleOptions: boolean;
+  antiCheat?: boolean;
   shuffleQuestions?: boolean;
 }
 

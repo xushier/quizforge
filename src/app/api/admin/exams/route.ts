@@ -14,6 +14,7 @@ interface CreateBody {
   duration?: number;
   allowEarlySubmit?: boolean;
   shuffleOptions?: boolean;
+  antiCheat?: boolean;
   startAt?: string;
   endAt?: string;
   groupIds?: string[];
@@ -76,6 +77,7 @@ export async function POST(request: Request) {
   const duration = Math.max(1, Math.trunc(Number(body.duration) || 60));
   const allowEarlySubmit = body.allowEarlySubmit !== false;
   const shuffleOptions = body.shuffleOptions !== false;
+  const antiCheat = body.antiCheat !== false;
 
   const startAt = body.startAt ? new Date(body.startAt) : new Date();
   if (Number.isNaN(startAt.getTime())) return fail("开始时间格式不正确");
@@ -107,7 +109,7 @@ export async function POST(request: Request) {
   if (participantIds.length === 0) return fail("请至少指定一名参与用户或一个分组");
 
   const totalScore = sections.reduce((sum, section) => sum + section.count * section.score, 0);
-  const config = { sections, duration, allowEarlySubmit, shuffleOptions };
+  const config = { sections, duration, allowEarlySubmit, shuffleOptions, antiCheat };
 
   const exam = await prisma.exam.create({
     data: {

@@ -44,6 +44,7 @@ export function MockRunner({
   endTime,
   allowEarlySubmit,
   showCard,
+  antiCheat,
 }: {
   attemptId: string;
   questions: QuestionDTO[];
@@ -51,9 +52,10 @@ export function MockRunner({
   endTime: number;
   allowEarlySubmit: boolean;
   showCard?: boolean;
+  antiCheat: boolean;
 }) {
   const router = useRouter();
-  useExamFocusMode();
+  useExamFocusMode(antiCheat);
   const [answers, setAnswers] = useState<Record<string, unknown>>(initialAnswers);
   const [current, setCurrent] = useState(0);
   const [marked, setMarked] = useState<Record<string, boolean>>({});
@@ -172,7 +174,12 @@ export function MockRunner({
 
   return (
     <div className="min-h-[80vh]">
-      <div className="sticky top-0 z-10 -mx-4 mb-4 border-b bg-background/95 px-4 py-3 backdrop-blur lg:-mx-8 lg:px-8">
+      <div
+        className={cn(
+          "sticky z-10 -mx-4 mb-4 border-b bg-background/95 px-4 py-3 backdrop-blur lg:-mx-8 lg:px-8",
+          antiCheat ? "top-0" : "top-16"
+        )}
+      >
         <div className="flex flex-wrap items-center gap-3">
           <Badge variant="soft">模拟考试</Badge>
           <div className={cn("flex items-center gap-1.5 text-sm font-semibold tabular-nums", timeLow && "text-destructive")}>

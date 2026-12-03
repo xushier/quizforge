@@ -4,15 +4,22 @@ import * as React from "react";
 import * as LabelPrimitive from "@radix-ui/react-label";
 import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import * as SwitchPrimitive from "@radix-ui/react-switch";
-import { Check, ChevronDown } from "lucide-react";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  Select as SelectRoot,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   ({ className, type, ...props }, ref) => (
     <input
       type={type}
       className={cn(
-        "flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+        "field-focus flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       ref={ref}
@@ -26,7 +33,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttribu
   ({ className, ...props }, ref) => (
     <textarea
       className={cn(
-        "flex min-h-[80px] w-full rounded-lg border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+        "field-focus flex min-h-[80px] w-full rounded-lg border border-input bg-background px-3 py-2 text-sm shadow-sm transition-colors placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       ref={ref}
@@ -48,23 +55,88 @@ const Label = React.forwardRef<
 ));
 Label.displayName = "Label";
 
-const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(
-  ({ className, children, ...props }, ref) => (
-    <div className="relative">
-      <select
-        ref={ref}
-        className={cn(
-          "flex h-10 w-full appearance-none rounded-lg border border-input bg-background px-3 py-2 pr-9 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
-          className
-        )}
-        {...props}
-      >
-        {children}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-    </div>
-  )
-);
+const EMPTY_OPTION_VALUE = "__empty__";
+
+interface SelectOption {
+  value: string;
+  label: React.ReactNode;
+  textValue: string;
+  disabled?: boolean;
+}
+
+/** 递归收集原生 <option>，兼容旧版下拉写法。 */
+function collectOptions(children: React.ReactNode): SelectOption[] {
+  const options: SelectOption[] = [];
+  React.Children.forEach(children, (child) => {
+    if (!React.isValidElement(child)) return;
+    if (child.type === "option") {
+      const props = child.props as React.OptionHTMLAttributes<HTMLOptionElement>;
+      const label = props.children;
+      const textValue =
+        typeof label === "string" || typeof label === "number" ? String(label) : String(props.value ?? "");
+      options.push({
+        value: props.value === undefined ? textValue : String(props.value),
+        label,
+        textValue,
+        disabled: props.disabled,
+      });
+    } else if (child.type === React.Fragment) {
+      options.push(...collectOptions((child.props as { children?: React.ReactNode }).children));
+    }
+  });
+  return options;
+}
+
+/**
+ * 兼容旧写法的下拉选择：仍以 <option> 作为子节点，内部渲染为 Radix Select，
+ * 从而获得与 shadcn/ui 一致的外观和交互。
+ */
+const Select = React.forwardRef<
+  HTMLButtonElement,
+  {
+    className?: string;
+    children?: React.ReactNode;
+    value?: string;
+    defaultValue?: string;
+    onChange?: React.ChangeEventHandler<HTMLSelectElement>;
+    disabled?: boolean;
+    placeholder?: string;
+    id?: string;
+  }
+>(({ className, children, value, defaultValue, onChange, disabled, placeholder = "请选择", id }, ref) => {
+  const options = React.useMemo(() => collectOptions(children), [children]);
+  const hasEmptyOption = options.some((option) => option.value === "");
+  const toInternal = (input?: string) => (input === undefined ? undefined : input === "" ? EMPTY_OPTION_VALUE : input);
+  const fromInternal = (input: string) => (input === EMPTY_OPTION_VALUE ? "" : input);
+
+  return (
+    <SelectRoot
+      value={toInternal(value)}
+      defaultValue={toInternal(defaultValue)}
+      disabled={disabled}
+      onValueChange={(next) => {
+        const event = { target: { value: fromInternal(next) } } as unknown as React.ChangeEvent<HTMLSelectElement>;
+        onChange?.(event);
+      }}
+    >
+      <SelectTrigger ref={ref} id={id} className={className}>
+        <SelectValue placeholder={hasEmptyOption ? undefined : placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option, index) => (
+          <SelectItem
+            key={`${option.value}-${index}`}
+            value={option.value === "" ? EMPTY_OPTION_VALUE : option.value}
+            textValue={option.textValue}
+            disabled={option.disabled}
+          >
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </SelectRoot>
+  );
+});
 Select.displayName = "Select";
 
 const Checkbox = React.forwardRef<

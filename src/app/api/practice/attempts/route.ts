@@ -19,6 +19,7 @@ export async function POST(request: Request) {
     sections?: ExamSection[];
     duration?: number;
     allowEarlySubmit?: boolean;
+    antiCheat?: boolean;
   }>(request);
 
   const mode = body.mode === "recite" || body.mode === "mock" ? body.mode : "practice";
@@ -69,6 +70,7 @@ export async function POST(request: Request) {
       sections,
       duration,
       allowEarlySubmit: body.allowEarlySubmit !== false,
+      antiCheat: body.antiCheat === true,
       optionOrders,
     };
 

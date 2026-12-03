@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ArrowLeft, Play, Shuffle } from "lucide-react";
+import { ArrowLeft, Play, ShieldCheck, Shuffle } from "lucide-react";
 import { apiRequest } from "@/lib/client";
 import {
   QUESTION_TYPES,
@@ -52,6 +52,7 @@ export function MockConfigForm({
   const [duration, setDuration] = useState(60);
   const [allowEarlySubmit, setAllowEarlySubmit] = useState(true);
   const [shuffleOptions, setShuffleOptions] = useState(defaultShuffleOptions);
+  const [antiCheat, setAntiCheat] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const available = useMemo(() => {
@@ -134,6 +135,7 @@ export function MockConfigForm({
         duration,
         allowEarlySubmit,
         shuffleOptions,
+        antiCheat,
       }),
     });
     setLoading(false);
@@ -274,6 +276,15 @@ export function MockConfigForm({
                   <p className="text-xs text-muted-foreground">选择题选项顺序随机</p>
                 </div>
                 <Switch checked={shuffleOptions} onCheckedChange={setShuffleOptions} />
+              </div>
+              <div className="flex items-center justify-between rounded-lg border p-3">
+                <div>
+                  <p className="flex items-center gap-1.5 text-sm font-medium">
+                    <ShieldCheck className="h-3.5 w-3.5" /> 防作弊模式
+                  </p>
+                  <p className="text-xs text-muted-foreground">开启后全屏并隐藏导航；关闭则保留导航并自动折叠侧边栏</p>
+                </div>
+                <Switch checked={antiCheat} onCheckedChange={setAntiCheat} />
               </div>
               <div className="space-y-1 rounded-lg bg-muted/60 p-4 text-sm">
                 <div className="flex justify-between">

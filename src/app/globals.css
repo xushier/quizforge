@@ -131,6 +131,16 @@
   }
 }
 
+@layer components {
+  /* 表单控件聚焦态：浅色半透明主题色加宽描边 */
+  .field-focus:focus-visible,
+  .field-focus[data-state="open"] {
+    outline: none;
+    border-color: hsl(var(--primary) / 0.45);
+    box-shadow: 0 0 0 3px hsl(var(--primary) / 0.14);
+  }
+}
+
 @layer utilities {
   .scrollbar-thin {
     scrollbar-width: thin;

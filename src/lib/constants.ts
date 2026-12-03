@@ -1,5 +1,5 @@
 export const APP_NAME = "QuizForge";
-export const APP_VERSION = "1.0.0";
+export const APP_VERSION = "1.1.0";
 export const APP_AUTHOR = "段松博";
 export const APP_REPO = "https://github.com/xushier/quizforge";
 export const APP_DESCRIPTION = "通用题库与考试系统";
@@ -70,6 +70,18 @@ export const MODE_LABELS: Record<string, string> = {
 };
 
 export const CHANGELOG = [
+  {
+    version: "1.1.0",
+    date: "2026-12-03",
+    changes: [
+      "模拟考试与正式考试新增防作弊开关：开启后全屏并隐藏侧边栏/顶栏，关闭时保留导航并自动折叠侧边栏",
+      "考试与模拟考试进入后自动全屏，并按所选题库的可用题量自动分配各题型数量",
+      "侧边栏支持折叠为图标栏，折叠状态自动记忆",
+      "左下角「关于系统」入口更醒目，版本信息与更新记录同步维护",
+      "输入框、下拉框聚焦态改为浅色半透明主题色加宽描边",
+      "全站下拉选择与日期时间选择升级为统一的现代化组件",
+    ],
+  },
   {
     version: "1.0.0",
     date: "2026-12-02",
