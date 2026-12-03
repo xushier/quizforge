@@ -4,11 +4,12 @@ FROM node:22-alpine AS base
 RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
 
-FROM base AS deps
+# 依赖安装与构建固定在原生构建平台执行，避免 arm64 QEMU 下 next build 触发 SIGILL
+FROM --platform=$BUILDPLATFORM base AS deps
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
-FROM base AS builder
+FROM --platform=$BUILDPLATFORM base AS builder
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV DATABASE_URL="file:/app/data/quizforge.db"
 COPY --from=deps /app/node_modules ./node_modules

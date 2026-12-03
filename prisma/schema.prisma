@@ -3,7 +3,9 @@
 // JSON 数据统一以字符串存储。
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // 多架构镜像需要同时包含 amd64 / arm64 的查询引擎
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x", "linux-musl-arm64-openssl-3.0.x"]
 }
 
 datasource db {
