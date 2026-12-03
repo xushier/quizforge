@@ -1,5 +1,5 @@
 export const APP_NAME = "QuizForge";
-export const APP_VERSION = "1.1.0";
+export const APP_VERSION = "1.2.0";
 export const APP_AUTHOR = "段松博";
 export const APP_REPO = "https://github.com/xushier/quizforge";
 export const APP_DESCRIPTION = "通用题库与考试系统";
@@ -55,11 +55,163 @@ export const AUTO_COUNT_CAPS: Record<QuestionType, number> = {
   qa: 5,
 };
 
-/** 依据所选题库的可用题量，为各题型自动分配一个合理的数量。 */
-export function autoSectionCounts(available: Record<string, number>): Record<QuestionType, number> {
-  return Object.fromEntries(
-    QUESTION_TYPES.map((type) => [type, Math.min(available[type] || 0, AUTO_COUNT_CAPS[type])])
-  ) as Record<QuestionType, number>;
+/** 各题型的默认每题分值，用于按总分自动分配。 */
+export const DEFAULT_SECTION_SCORES: Record<QuestionType, number> = {
+  single: 2,
+  multiple: 3,
+  judge: 1,
+  fill: 2,
+  qa: 5,
+};
+
+export interface AutoSectionSetting {
+  count: number;
+  score: number;
+}
+
+/** 以 0.5 分为单位，搜索使总分最接近目标的分值微调方案。 */
+function solveScoreDeltas(
+  counts: number[],
+  baseUnits: number[],
+  residual: number,
+  maxDelta = 2
+): { deltas: number[]; diff: number } {
+  let states = new Map<number, { cost: number; deltas: number[] }>();
+  states.set(0, { cost: 0, deltas: [] });
+
+  counts.forEach((count, index) => {
+    const next = new Map<number, { cost: number; deltas: number[] }>();
+    if (count === 0) {
+      for (const [sum, state] of states) {
+        next.set(sum, { cost: state.cost, deltas: [...state.deltas, 0] });
+      }
+    } else {
+      for (const [sum, state] of states) {
+        for (let delta = -maxDelta; delta <= maxDelta; delta++) {
+          if (baseUnits[index] + delta < 1) continue;
+          const nextSum = sum + delta * count;
+          const cost = state.cost + Math.abs(delta);
+          const existing = next.get(nextSum);
+          if (!existing || cost < existing.cost) {
+            next.set(nextSum, { cost, deltas: [...state.deltas, delta] });
+          }
+        }
+      }
+    }
+    states = next;
+  });
+
+  let bestDeltas: number[] | null = null;
+  let bestDiff = Number.POSITIVE_INFINITY;
+  let bestCost = Number.POSITIVE_INFINITY;
+  for (const [sum, state] of states) {
+    const diff = Math.abs(sum - residual);
+    if (diff < bestDiff || (diff === bestDiff && state.cost < bestCost)) {
+      bestDeltas = state.deltas;
+      bestDiff = diff;
+      bestCost = state.cost;
+    }
+  }
+  return bestDeltas
+    ? { deltas: bestDeltas, diff: bestDiff }
+    : { deltas: counts.map(() => 0), diff: Math.abs(residual) };
+}
+
+/**
+ * 按目标总分自动分配各题型数量与每题分值。
+ * 题量按默认分值的权重等比缩放且为整数，分值以 0.5 为最小精度；
+ * 通过微调分值（必要时微调题量）尽量让合计恰好等于目标总分。
+ */
+export function allocateSectionsByTotalScore(
+  available: Record<string, number>,
+  totalScore: number
+): Record<QuestionType, AutoSectionSetting> {
+  const result = Object.fromEntries(
+    QUESTION_TYPES.map((type) => [type, { count: 0, score: DEFAULT_SECTION_SCORES[type] }])
+  ) as Record<QuestionType, AutoSectionSetting>;
+
+  const targetUnits = Math.max(0, Math.round((Number(totalScore) || 0) * 2));
+  if (targetUnits === 0) return result;
+
+  const caps = QUESTION_TYPES.map((type) =>
+    Math.max(0, Math.min(Math.trunc(available[type] || 0), AUTO_COUNT_CAPS[type]))
+  );
+  const activeTypes = caps.filter((count) => count > 0).length;
+  if (activeTypes === 0) return result;
+
+  const targetPoints = targetUnits / 2;
+  const baseFullScore = QUESTION_TYPES.reduce(
+    (sum, type, index) => sum + caps[index] * DEFAULT_SECTION_SCORES[type],
+    0
+  );
+  const scale = baseFullScore > 0 ? targetPoints / baseFullScore : 0;
+  const keepAllTypes = targetPoints >= activeTypes * 0.5;
+
+  let counts: number[] = caps.map((cap, index) => {
+    if (cap === 0) return 0;
+    let count = Math.round(cap * scale);
+    if (keepAllTypes) count = Math.max(1, count);
+    return Math.min(cap, Math.max(0, count));
+  });
+  if (counts.reduce((sum, count) => sum + count, 0) === 0) {
+    const first = caps.findIndex((cap) => cap > 0);
+    if (first >= 0) counts[first] = 1;
+  }
+
+  const calculate = (currentCounts: number[]) => {
+    const weightTotal = QUESTION_TYPES.reduce(
+      (sum, type, index) => sum + currentCounts[index] * DEFAULT_SECTION_SCORES[type],
+      0
+    );
+    const baseUnits = QUESTION_TYPES.map((type, index) =>
+      currentCounts[index] > 0 && weightTotal > 0
+        ? Math.max(1, Math.round((targetUnits * DEFAULT_SECTION_SCORES[type]) / weightTotal))
+        : 0
+    );
+    const units = currentCounts.reduce((sum, count, index) => sum + count * baseUnits[index], 0);
+    return { baseUnits, residual: targetUnits - units };
+  };
+
+  const initial = calculate(counts);
+  let baseUnits = initial.baseUnits;
+  let deltas = solveScoreDeltas(counts, baseUnits, initial.residual);
+  if (deltas.diff !== 0) {
+    deltas = solveScoreDeltas(counts, baseUnits, initial.residual, 20);
+  }
+
+  // 分值无法凑整时，尝试微调某个题型的数量后重新计算
+  if (deltas.diff !== 0) {
+    const candidates: Array<{ counts: number[]; deltas: number[] }> = [];
+    QUESTION_TYPES.forEach((_, index) => {
+      for (const delta of [1, -1, 2, -2, 3, -3, 4, -4]) {
+        const nextCount = counts[index] + delta;
+        if (nextCount < 0 || nextCount > caps[index]) continue;
+        const nextCounts = [...counts];
+        nextCounts[index] = nextCount;
+        const nextBase = calculate(nextCounts);
+        const solution = solveScoreDeltas(nextCounts, nextBase.baseUnits, nextBase.residual, 20);
+        if (solution.diff === 0) candidates.push({ counts: nextCounts, deltas: solution.deltas });
+      }
+    });
+    if (candidates.length > 0) {
+      candidates.sort(
+        (a, b) =>
+          a.counts.reduce((sum, value, index) => sum + Math.abs(value - counts[index]), 0) -
+          b.counts.reduce((sum, value, index) => sum + Math.abs(value - counts[index]), 0)
+      );
+      counts = candidates[0].counts;
+      baseUnits = calculate(counts).baseUnits;
+      deltas = { deltas: candidates[0].deltas, diff: 0 };
+    }
+  }
+
+  QUESTION_TYPES.forEach((type, index) => {
+    const count = counts[index];
+    if (count === 0) return;
+    const units = Math.max(1, baseUnits[index] + (deltas.deltas[index] || 0));
+    result[type] = { count, score: units / 2 };
+  });
+  return result;
 }
 
 export const MODE_LABELS: Record<string, string> = {
@@ -70,6 +222,17 @@ export const MODE_LABELS: Record<string, string> = {
 };
 
 export const CHANGELOG = [
+  {
+    version: "1.2.0",
+    date: "2026-12-03",
+    changes: [
+      "AI 题目提取改为按题目边界分段并行识别，长文档等待时间显著缩短，单段失败不再丢失全部结果",
+      "修复网页 favicon 不显示，新增默认站点图标",
+      "题目导入、AI 提取与知识文档上传支持直接拖拽文件",
+      "问答题相似度评分新增「中等」「及格」两档阈值与得分",
+      "模拟考试与正式考试新增目标总分设置，按总分自动分配各题型整数题量与 0.5 分精度分值",
+    ],
+  },
   {
     version: "1.1.0",
     date: "2026-12-03",

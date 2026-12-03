@@ -10,7 +10,8 @@ import {
   QUESTION_TYPES,
   TYPE_LABELS,
   DIFFICULTY_LABELS,
-  autoSectionCounts,
+  DEFAULT_SECTION_SCORES,
+  allocateSectionsByTotalScore,
   type QuestionType,
 } from "@/lib/constants";
 import type { ExamSection } from "@/lib/types";
@@ -24,14 +25,6 @@ interface BankOption {
   name: string;
   counts: Record<string, number>;
 }
-
-const DEFAULT_SCORES: Record<QuestionType, number> = {
-  single: 2,
-  multiple: 3,
-  judge: 1,
-  fill: 2,
-  qa: 5,
-};
 
 export function MockConfigForm({
   banks,
@@ -47,8 +40,11 @@ export function MockConfigForm({
     preselect.length > 0 ? preselect : banks.length === 1 ? [banks[0].id] : []
   );
   const [sections, setSections] = useState<Record<string, { count: number; score: number }>>(
-    Object.fromEntries(QUESTION_TYPES.map((type) => [type, { count: 0, score: DEFAULT_SCORES[type] }]))
+    Object.fromEntries(
+      QUESTION_TYPES.map((type) => [type, { count: 0, score: DEFAULT_SECTION_SCORES[type] }])
+    )
   );
+  const [targetTotal, setTargetTotal] = useState(100);
   const [duration, setDuration] = useState(60);
   const [allowEarlySubmit, setAllowEarlySubmit] = useState(true);
   const [shuffleOptions, setShuffleOptions] = useState(defaultShuffleOptions);
@@ -65,13 +61,10 @@ export function MockConfigForm({
     return map;
   }, [banks, selected]);
 
-  // 所选题库变化时，按可用题量自动分配各题型数量
+  // 所选题库或目标总分变化时，自动分配各题型数量与分值
   useEffect(() => {
-    const counts = autoSectionCounts(available);
-    setSections((prev) =>
-      Object.fromEntries(QUESTION_TYPES.map((type) => [type, { ...prev[type], count: counts[type] }]))
-    );
-  }, [available]);
+    setSections(allocateSectionsByTotalScore(available, targetTotal));
+  }, [available, targetTotal]);
 
   const totalScore = useMemo(
     () =>
@@ -85,9 +78,13 @@ export function MockConfigForm({
   const totalCount = QUESTION_TYPES.reduce((sum, type) => sum + (sections[type]?.count || 0), 0);
 
   function updateSection(type: QuestionType, key: "count" | "score", value: number) {
+    const next =
+      key === "score"
+        ? Math.max(0, Math.round((value || 0) * 2) / 2)
+        : Math.max(0, Math.trunc(value || 0));
     setSections((prev) => ({
       ...prev,
-      [type]: { ...prev[type], [key]: Math.max(0, value || 0) },
+      [type]: { ...prev[type], [key]: next },
     }));
   }
 
@@ -210,7 +207,7 @@ export function MockConfigForm({
             </CardHeader>
             <CardContent className="space-y-3">
               <p className="text-xs text-muted-foreground">
-                已按所选题库的可用题量自动分配（单选 40 / 多选 20 / 判断 20 / 填空 10 / 问答 5 为上限），可手动调整。
+                已按目标总分自动分配数量与分值（分值最小 0.5 分，题量不超过可用题目），可手动调整。
               </p>
               {QUESTION_TYPES.map((type) => (
                 <div key={type} className="rounded-lg border p-3">
@@ -253,6 +250,19 @@ export function MockConfigForm({
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
+                <Label className="mb-1 block">目标总分</Label>
+                <Input
+                  type="number"
+                  min={0.5}
+                  step="0.5"
+                  value={targetTotal}
+                  onChange={(event) => setTargetTotal(Math.max(0.5, Number(event.target.value) || 0.5))}
+                />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  选择题库并设置总分后，自动计算各题型数量与每题分值
+                </p>
+              </div>
+              <div>
                 <Label className="mb-1 block">考试时长（分钟）</Label>
                 <Input
                   type="number"
@@ -292,9 +302,14 @@ export function MockConfigForm({
                   <span className="font-medium">{totalCount} 道</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">总分</span>
+                  <span className="text-muted-foreground">当前总分</span>
                   <span className="text-lg font-bold text-primary">{totalScore} 分</span>
                 </div>
+                {Math.abs(totalScore - targetTotal) > 0.001 && (
+                  <p className="pt-1 text-xs text-amber-600 dark:text-amber-400">
+                    当前合计与目标总分（{targetTotal} 分）不一致，可修改目标总分或手动调整题量/分值
+                  </p>
+                )}
                 <p className="pt-1 text-xs text-muted-foreground">
                   {DIFFICULTY_LABELS[1]}题目建议分值较低，问答题可设置较高分值
                 </p>

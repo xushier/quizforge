@@ -296,7 +296,7 @@ export function SettingsForm({
           <CardHeader>
             <CardTitle className="text-base">练习与评分</CardTitle>
             <CardDescription>
-              设置练习默认参数，以及问答题按文本相似度评分的三级阈值与得分。
+              设置练习默认参数，以及问答题按文本相似度评分的五级阈值与得分。
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -330,7 +330,7 @@ export function SettingsForm({
               <p className="mt-1 text-xs text-muted-foreground">
                 系统将用户答案与参考答案比对，得到 0-100 的相似度，按下表换算分数：
               </p>
-              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 <div className="space-y-2 rounded-lg border p-3">
                   <Badge variant="success">优秀</Badge>
                   <div className="space-y-1">
@@ -378,8 +378,56 @@ export function SettingsForm({
                   </div>
                 </div>
                 <div className="space-y-2 rounded-lg border p-3">
+                  <Badge variant="soft">中等</Badge>
+                  <div className="space-y-1">
+                    <Label className="text-xs">相似度 ≥</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={values["practice.qaFairThreshold"] || "40"}
+                      onChange={(event) =>
+                        update("practice.qaFairThreshold", event.target.value)
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">得分为</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={values["practice.qaFairScore"] || "40"}
+                      onChange={(event) => update("practice.qaFairScore", event.target.value)}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2 rounded-lg border p-3">
+                  <Badge variant="outline">及格</Badge>
+                  <div className="space-y-1">
+                    <Label className="text-xs">相似度 ≥</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={values["practice.qaPassThreshold"] || "20"}
+                      onChange={(event) =>
+                        update("practice.qaPassThreshold", event.target.value)
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">得分为</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={values["practice.qaPassScore"] || "20"}
+                      onChange={(event) => update("practice.qaPassScore", event.target.value)}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2 rounded-lg border p-3">
                   <Badge variant="destructive">待提高</Badge>
-                  <p className="text-xs text-muted-foreground">相似度低于良好阈值时</p>
+                  <p className="text-xs text-muted-foreground">相似度低于及格阈值时</p>
                   <div className="space-y-1">
                     <Label className="text-xs">得分为</Label>
                     <Input
@@ -401,8 +449,12 @@ export function SettingsForm({
                     "practice.defaultShuffleOptions",
                     "practice.qaExcellentThreshold",
                     "practice.qaGoodThreshold",
+                    "practice.qaFairThreshold",
+                    "practice.qaPassThreshold",
                     "practice.qaExcellentScore",
                     "practice.qaGoodScore",
+                    "practice.qaFairScore",
+                    "practice.qaPassScore",
                     "practice.qaFailScore",
                   ])
                 }

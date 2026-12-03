@@ -4,7 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarPlus, Loader2, ShieldCheck } from "lucide-react";
-import { QUESTION_TYPES, TYPE_LABELS, autoSectionCounts, type QuestionType } from "@/lib/constants";
+import {
+  QUESTION_TYPES,
+  TYPE_LABELS,
+  DEFAULT_SECTION_SCORES,
+  allocateSectionsByTotalScore,
+  type QuestionType,
+} from "@/lib/constants";
 import type { ExamSection } from "@/lib/types";
 import { apiRequest } from "@/lib/client";
 import { Button } from "@/components/ui/button";
@@ -34,14 +40,6 @@ interface UserOption {
   groupId: string | null;
 }
 
-const DEFAULT_SCORES: Record<QuestionType, number> = {
-  single: 2,
-  multiple: 3,
-  judge: 1,
-  fill: 2,
-  qa: 5,
-};
-
 export function CreateExamDialog({
   banks,
   groups,
@@ -57,8 +55,11 @@ export function CreateExamDialog({
   const [description, setDescription] = useState("");
   const [bankIds, setBankIds] = useState<string[]>([]);
   const [sections, setSections] = useState<Record<string, { count: number; score: number }>>(
-    Object.fromEntries(QUESTION_TYPES.map((type) => [type, { count: 0, score: DEFAULT_SCORES[type] }]))
+    Object.fromEntries(
+      QUESTION_TYPES.map((type) => [type, { count: 0, score: DEFAULT_SECTION_SCORES[type] }])
+    )
   );
+  const [targetTotal, setTargetTotal] = useState(100);
   const [duration, setDuration] = useState(60);
   const [allowEarlySubmit, setAllowEarlySubmit] = useState(true);
   const [shuffleOptions, setShuffleOptions] = useState(true);
@@ -80,13 +81,10 @@ export function CreateExamDialog({
     return map;
   }, [banks, bankIds]);
 
-  // 所选题库变化时，按可用题量自动分配各题型数量
+  // 所选题库或目标总分变化时，自动分配各题型数量与分值
   useEffect(() => {
-    const counts = autoSectionCounts(available);
-    setSections((prev) =>
-      Object.fromEntries(QUESTION_TYPES.map((type) => [type, { ...prev[type], count: counts[type] }]))
-    );
-  }, [available]);
+    setSections(allocateSectionsByTotalScore(available, targetTotal));
+  }, [available, targetTotal]);
 
   const totalScore = QUESTION_TYPES.reduce(
     (sum, type) => sum + Math.max(0, sections[type]?.count || 0) * Math.max(0, sections[type]?.score || 0),
@@ -102,7 +100,11 @@ export function CreateExamDialog({
   const participantCount = new Set([...userIds]).size + groupUserCount;
 
   function updateSection(type: QuestionType, key: "count" | "score", value: number) {
-    setSections((prev) => ({ ...prev, [type]: { ...prev[type], [key]: Math.max(0, value || 0) } }));
+    const next =
+      key === "score"
+        ? Math.max(0, Math.round((value || 0) * 2) / 2)
+        : Math.max(0, Math.trunc(value || 0));
+    setSections((prev) => ({ ...prev, [type]: { ...prev[type], [key]: next } }));
   }
 
   function toggle(list: string[], id: string) {
@@ -227,7 +229,7 @@ export function CreateExamDialog({
             <div>
               <Label className="mb-1 block">题型与分值</Label>
               <p className="mb-2 text-xs text-muted-foreground">
-                已按所选题库的可用题量自动分配（单选 40 / 多选 20 / 判断 20 / 填空 10 / 问答 5 为上限），可手动调整。
+                已按目标总分自动分配数量与分值（分值最小 0.5 分，题量不超过可用题目），可手动调整。
               </p>
               <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {QUESTION_TYPES.map((type) => (
@@ -272,6 +274,19 @@ export function CreateExamDialog({
                   value={duration}
                   onChange={(event) => setDuration(Math.max(1, Number(event.target.value)))}
                 />
+              </div>
+              <div>
+                <Label className="mb-1 block">目标总分</Label>
+                <Input
+                  type="number"
+                  min={0.5}
+                  step="0.5"
+                  value={targetTotal}
+                  onChange={(event) => setTargetTotal(Math.max(0.5, Number(event.target.value) || 0.5))}
+                />
+                <p className="mt-1 text-xs text-muted-foreground">
+                  选择题库并设置总分后，自动计算各题型数量与分值
+                </p>
               </div>
               <div>
                 <Label className="mb-1 block">计划开始时间（留空为立即开始）</Label>
@@ -344,8 +359,15 @@ export function CreateExamDialog({
             <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3">
               <div className="flex flex-wrap gap-2 text-sm">
                 <Badge variant="soft">题目 {totalCount} 道</Badge>
-                <Badge variant="soft">总分 {totalScore} 分</Badge>
+                <Badge variant={Math.abs(totalScore - targetTotal) > 0.001 ? "warning" : "soft"}>
+                  总分 {totalScore} 分
+                </Badge>
                 <Badge variant="outline">考生约 {participantCount} 人</Badge>
+                {Math.abs(totalScore - targetTotal) > 0.001 && (
+                  <span className="self-center text-xs text-amber-600 dark:text-amber-400">
+                    与目标 {targetTotal} 分不一致
+                  </span>
+                )}
               </div>
               <div className="flex gap-2">
                 <Button variant="outline" onClick={() => setOpen(false)}>

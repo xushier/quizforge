@@ -10,6 +10,7 @@ import { apiRequest } from "@/lib/client";
 import { formatAnswerValue } from "@/components/question-view";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FileDrop } from "@/components/ui/file-drop";
 import { Label, Select } from "@/components/ui/form";
 import { Badge } from "@/components/ui/misc";
 
@@ -113,7 +114,12 @@ export function ImportForm({ bankId }: { bankId: string }) {
           <CardTitle>第一步：上传题库文件</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-10 text-center transition-colors hover:border-primary/60 hover:bg-accent/30">
+          <FileDrop
+            accept=".xlsx,.csv,.txt"
+            disabled={uploading}
+            onFile={(file) => void upload(file)}
+            className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-10 text-center transition-colors hover:border-primary/60 hover:bg-accent/30"
+          >
             {uploading ? (
               <>
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -122,22 +128,11 @@ export function ImportForm({ bankId }: { bankId: string }) {
             ) : (
               <>
                 <FileUp className="h-8 w-8 text-muted-foreground" />
-                <p className="mt-3 text-sm font-medium">点击选择 Excel、CSV 或 TXT 文件</p>
+                <p className="mt-3 text-sm font-medium">点击选择或拖拽 Excel、CSV、TXT 文件到此处</p>
                 <p className="mt-1 text-xs text-muted-foreground">支持 .xlsx / .csv / .txt，最大 30MB</p>
               </>
             )}
-            <input
-              type="file"
-              accept=".xlsx,.csv,.txt"
-              className="hidden"
-              disabled={uploading}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void upload(file);
-                event.target.value = "";
-              }}
-            />
-          </label>
+          </FileDrop>
           {fileName && <p className="text-xs text-muted-foreground">当前文件：{fileName}</p>}
 
           <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/60 p-3 text-xs">

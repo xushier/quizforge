@@ -35,8 +35,12 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   "practice.defaultShuffleOptions": "true",
   "practice.qaExcellentThreshold": "85",
   "practice.qaGoodThreshold": "60",
+  "practice.qaFairThreshold": "40",
+  "practice.qaPassThreshold": "20",
   "practice.qaExcellentScore": "100",
   "practice.qaGoodScore": "60",
+  "practice.qaFairScore": "40",
+  "practice.qaPassScore": "20",
   "practice.qaFailScore": "0",
 
   "ai.provider": "openai",

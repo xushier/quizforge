@@ -23,8 +23,12 @@ export async function loadQaConfig(): Promise<QaScoreConfig> {
   return {
     excellentThreshold: Number(settings["practice.qaExcellentThreshold"] || 85),
     goodThreshold: Number(settings["practice.qaGoodThreshold"] || 60),
+    fairThreshold: Number(settings["practice.qaFairThreshold"] || 40),
+    passThreshold: Number(settings["practice.qaPassThreshold"] || 20),
     excellentScore: Number(settings["practice.qaExcellentScore"] || 100),
     goodScore: Number(settings["practice.qaGoodScore"] || 60),
+    fairScore: Number(settings["practice.qaFairScore"] || 40),
+    passScore: Number(settings["practice.qaPassScore"] || 20),
     failScore: Number(settings["practice.qaFailScore"] || 0),
   };
 }

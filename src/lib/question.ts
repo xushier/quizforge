@@ -173,7 +173,7 @@ export interface GradeOutcome {
   correct: boolean;
   ratio: number;
   similarity?: number;
-  level?: "excellent" | "good" | "fail";
+  level?: "excellent" | "good" | "fair" | "pass" | "fail";
 }
 
 export function gradeAnswer(
@@ -219,7 +219,7 @@ export function gradeAnswer(
     const reference = String(expected ?? "");
     const actual = String(userAnswer ?? "");
     const similarity = textSimilarity(actual, reference);
-    let level: "excellent" | "good" | "fail" = "fail";
+    let level: "excellent" | "good" | "fair" | "pass" | "fail" = "fail";
     let ratio = qaConfig.failScore / 100;
     if (similarity >= qaConfig.excellentThreshold) {
       level = "excellent";
@@ -227,6 +227,12 @@ export function gradeAnswer(
     } else if (similarity >= qaConfig.goodThreshold) {
       level = "good";
       ratio = qaConfig.goodScore / 100;
+    } else if (similarity >= qaConfig.fairThreshold) {
+      level = "fair";
+      ratio = qaConfig.fairScore / 100;
+    } else if (similarity >= qaConfig.passThreshold) {
+      level = "pass";
+      ratio = qaConfig.passScore / 100;
     }
     return { correct: level !== "fail", ratio, similarity, level };
   }

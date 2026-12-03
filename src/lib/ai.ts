@@ -1,7 +1,7 @@
 import type { AIConfig } from "./settings";
 import type { ImportDraft } from "./types";
 import { normalizeAIDraft } from "./import-parse";
-import { splitText } from "./file-text";
+import { splitQuestionBlocks } from "./file-text";
 import { questionFingerprint } from "./fingerprint";
 import { normalizeOptions } from "./question";
 
@@ -252,19 +252,58 @@ export async function extractQuestionsWithAI(
     return { drafts, warnings };
   }
 
-  const allChunks = splitText(input.text || "", 2500, 200);
+  // 按题目边界切分，控制单次输出长度，避免回复被截断导致漏题
+  const allChunks = splitQuestionBlocks(input.text || "", 1800);
   if (allChunks.length === 0) return { drafts, warnings };
-  const chunks = allChunks.slice(0, 20);
+  const chunks = allChunks.slice(0, 60);
   if (allChunks.length > chunks.length) {
     warnings.push(`文档较长，本次仅处理前 ${chunks.length}/${allChunks.length} 部分，其余内容请拆分后上传`);
   }
-  for (let index = 0; index < chunks.length; index++) {
-    const prompt =
-      chunks.length > 1
-        ? `以下是一份题库文档的第 ${index + 1}/${chunks.length} 部分，请提取其中的全部题目。\n\n${chunks[index]}`
-        : chunks[index];
-    const response = await callAI(config, config.extractPrompt, [{ type: "text", text: prompt }]);
-    collectQuestions(response, drafts, warnings);
+
+  // 各分段并行请求，避免串行等待；单段失败不影响其他分段结果
+  const collected: Array<{ drafts: ImportDraft[]; warnings: string[] }> = new Array(chunks.length);
+  let cursor = 0;
+  let successCount = 0;
+  let firstError: unknown = null;
+
+  async function worker() {
+    while (true) {
+      const index = cursor++;
+      if (index >= chunks.length) return;
+      const prompt =
+        chunks.length > 1
+          ? `以下是一份题库文档的第 ${index + 1}/${chunks.length} 部分。请只提取本部分中的全部题目，逐题输出，不要遗漏、合并或重复其他部分；题目信息不完整时也尽量按原文保留。\n\n${chunks[index]}`
+          : chunks[index];
+      const localDrafts: ImportDraft[] = [];
+      const localWarnings: string[] = [];
+      try {
+        const response = await callAI(config, config.extractPrompt, [{ type: "text", text: prompt }]);
+        collectQuestions(response, localDrafts, localWarnings);
+        collected[index] = { drafts: localDrafts, warnings: localWarnings };
+        successCount++;
+      } catch (error) {
+        if (firstError === null) firstError = error;
+        collected[index] = {
+          drafts: [],
+          warnings: [
+            `第 ${index + 1}/${chunks.length} 部分识别失败：${
+              error instanceof Error ? error.message : "未知错误"
+            }`,
+          ],
+        };
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(6, chunks.length) }, () => worker()));
+
+  if (successCount === 0) {
+    throw firstError instanceof Error ? firstError : new Error("AI 识别失败");
+  }
+  for (const item of collected) {
+    if (!item) continue;
+    drafts.push(...item.drafts);
+    warnings.push(...item.warnings);
   }
 
   const seen = new Set<string>();

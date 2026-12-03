@@ -1,0 +1,14 @@
+<svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="48" height="48" rx="12" fill="url(#qf-favicon-bg)"/>
+  <path d="M15 11.5h14.2L35 17.3V35a2.5 2.5 0 0 1-2.5 2.5H15A2.5 2.5 0 0 1 12.5 35V14a2.5 2.5 0 0 1 2.5-2.5Z" fill="white" fill-opacity="0.96"/>
+  <path d="M29 11.5v6h6" fill="white" fill-opacity="0.6"/>
+  <path d="M17 22h11M17 26.5h7" stroke="#1e3a8a" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="31.5" cy="32" r="6.5" fill="#22c55e"/>
+  <path d="m28.7 32 1.9 1.9 3.7-3.8" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="qf-favicon-bg" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#4f46e5"/>
+    </linearGradient>
+  </defs>
+</svg>

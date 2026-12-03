@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AlertTriangle, Loader2, Sparkles } from "lucide-react";
@@ -10,6 +10,7 @@ import { apiRequest } from "@/lib/client";
 import { formatAnswerValue } from "@/components/question-view";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FileDrop } from "@/components/ui/file-drop";
 import { Badge } from "@/components/ui/misc";
 
 export function AIExtractForm({ bankId }: { bankId: string }) {
@@ -20,6 +21,14 @@ export function AIExtractForm({ bankId }: { bankId: string }) {
   const [fileName, setFileName] = useState("");
   const [importing, setImporting] = useState(false);
   const [imported, setImported] = useState<{ created: number; updated: number; merged: number } | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => {
+    if (!loading) return;
+    setElapsed(0);
+    const timer = setInterval(() => setElapsed((prev) => prev + 1), 1000);
+    return () => clearInterval(timer);
+  }, [loading]);
 
   async function upload(file: File) {
     setLoading(true);
@@ -74,34 +83,30 @@ export function AIExtractForm({ bankId }: { bankId: string }) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-10 text-center transition-colors hover:border-primary/60 hover:bg-accent/30">
+          <FileDrop
+            accept=".pdf,.docx,.txt,.xlsx,.csv,.png,.jpg,.jpeg,.webp"
+            disabled={loading}
+            onFile={(file) => void upload(file)}
+            className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-10 text-center transition-colors hover:border-primary/60 hover:bg-accent/30"
+          >
             {loading ? (
               <>
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <p className="mt-3 text-sm font-medium">AI 正在阅读并提取题目，请耐心等待…</p>
-                <p className="mt-1 text-xs text-muted-foreground">大文件可能需要几分钟，请勿关闭页面</p>
+                <p className="mt-3 text-sm font-medium">AI 正在分段并行提取题目，已用时 {elapsed} 秒…</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  文档已按题目边界分段并行识别，请勿关闭页面
+                </p>
               </>
             ) : (
               <>
                 <Sparkles className="h-8 w-8 text-muted-foreground" />
-                <p className="mt-3 text-sm font-medium">点击选择 PDF、Word、TXT、Excel、CSV 或图片</p>
+                <p className="mt-3 text-sm font-medium">点击选择或拖拽文件到此处</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   支持 .pdf / .docx / .txt / .xlsx / .csv / .png / .jpg，图片会通过 AI 视觉识别
                 </p>
               </>
             )}
-            <input
-              type="file"
-              accept=".pdf,.docx,.txt,.xlsx,.csv,.png,.jpg,.jpeg,.webp"
-              className="hidden"
-              disabled={loading}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void upload(file);
-                event.target.value = "";
-              }}
-            />
-          </label>
+          </FileDrop>
           {fileName && <p className="text-xs text-muted-foreground">当前文件：{fileName}</p>}
           <div className="flex items-start gap-2 rounded-lg bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />

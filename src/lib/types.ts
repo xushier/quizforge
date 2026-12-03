@@ -36,8 +36,12 @@ export interface ExamConfig {
 export interface QaScoreConfig {
   excellentThreshold: number;
   goodThreshold: number;
+  fairThreshold: number;
+  passThreshold: number;
   excellentScore: number;
   goodScore: number;
+  fairScore: number;
+  passScore: number;
   failScore: number;
 }
 
@@ -89,7 +93,7 @@ export interface GradeDetail {
   correctAnswer: unknown;
   analysis: string;
   similarity?: number;
-  level?: "excellent" | "good" | "fail";
+  level?: "excellent" | "good" | "fair" | "pass" | "fail";
 }
 
 export interface AttemptResult {

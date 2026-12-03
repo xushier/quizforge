@@ -8,6 +8,7 @@ import { apiRequest } from "@/lib/client";
 import { formatDateTime } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FileDrop } from "@/components/ui/file-drop";
 import { Badge } from "@/components/ui/misc";
 
 interface DocumentItem {
@@ -98,7 +99,12 @@ export function DocumentsPanel({
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center transition-colors hover:border-primary/60 hover:bg-accent/30">
+          <FileDrop
+            accept=".pdf,.docx,.txt,.xlsx,.csv,.png,.jpg,.jpeg,.webp"
+            disabled={uploading}
+            onFile={(file) => void upload(file)}
+            className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center transition-colors hover:border-primary/60 hover:bg-accent/30"
+          >
             {uploading ? (
               <>
                 <Loader2 className="h-7 w-7 animate-spin text-primary" />
@@ -107,24 +113,13 @@ export function DocumentsPanel({
             ) : (
               <>
                 <FileText className="h-7 w-7 text-muted-foreground" />
-                <p className="mt-2 text-sm font-medium">选择该题库相关的知识文档</p>
+                <p className="mt-2 text-sm font-medium">点击选择或拖拽知识文档到此处</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   支持 PDF、Word、TXT、Excel、CSV、图片；图片会调用 AI 识别文字
                 </p>
               </>
             )}
-            <input
-              type="file"
-              accept=".pdf,.docx,.txt,.xlsx,.csv,.png,.jpg,.jpeg,.webp"
-              className="hidden"
-              disabled={uploading}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void upload(file);
-                event.target.value = "";
-              }}
-            />
-          </label>
+          </FileDrop>
           {!aiReady && (
             <p className="text-xs text-amber-600 dark:text-amber-400">
               图片文档解析与 AI 生成解析需要先在系统设置中配置 AI 接口。

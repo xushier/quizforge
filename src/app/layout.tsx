@@ -15,7 +15,9 @@ export async function generateMetadata(): Promise<Metadata> {
       template: `%s · ${settings.name}`,
     },
     description: settings.subtitle,
-    icons: settings.logo ? [{ url: settings.logo }] : undefined,
+    icons: settings.logo
+      ? [{ url: settings.logo }]
+      : [{ url: "/favicon.svg", type: "image/svg+xml" }],
   };
 }
 

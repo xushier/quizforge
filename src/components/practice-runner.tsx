@@ -176,6 +176,8 @@ export function PracticeRunner({
             {grade.similarity !== undefined && ` · 相似度 ${grade.similarity}%`}
             {grade.level === "excellent" && " · 优秀"}
             {grade.level === "good" && " · 良好"}
+            {grade.level === "fair" && " · 中等"}
+            {grade.level === "pass" && " · 及格"}
             {grade.level === "fail" && " · 待加强"}
           </p>
           {!grade.correct && <p className="mt-1 text-muted-foreground">正确答案：{grade.correctAnswerText}</p>}
