@@ -252,7 +252,7 @@ export async function extractQuestionsWithAI(
     return { drafts, warnings };
   }
 
-  const allChunks = splitText(input.text || "", 5000, 300);
+  const allChunks = splitText(input.text || "", 2500, 200);
   if (allChunks.length === 0) return { drafts, warnings };
   const chunks = allChunks.slice(0, 20);
   if (allChunks.length > chunks.length) {
