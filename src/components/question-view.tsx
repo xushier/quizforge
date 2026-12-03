@@ -42,6 +42,8 @@ interface QuestionViewProps {
   onToggleFavorite?: () => void;
   onReport?: () => void;
   hideActions?: boolean;
+  /** 是否展示「答错 N 次」标签，正式考试应关闭 */
+  showWrongCount?: boolean;
   result?: { correct: boolean; correctAnswer?: unknown } | null;
 }
 
@@ -58,6 +60,7 @@ export function QuestionView({
   onToggleFavorite,
   onReport,
   hideActions,
+  showWrongCount = true,
   result,
 }: QuestionViewProps) {
   const options = useMemo(() => {
@@ -92,7 +95,7 @@ export function QuestionView({
         {question.score !== undefined && <Badge variant="outline">{question.score} 分</Badge>}
         {question.bankName && <Badge variant="secondary">{question.bankName}</Badge>}
         {question.difficulty > 1 && <Badge variant="outline">{DIFFICULTY_LABELS[question.difficulty]}</Badge>}
-        {question.wrongCount !== undefined && question.wrongCount > 0 && (
+        {showWrongCount && question.wrongCount !== undefined && question.wrongCount > 0 && (
           <Badge variant="destructive">答错 {question.wrongCount} 次</Badge>
         )}
         {result && (

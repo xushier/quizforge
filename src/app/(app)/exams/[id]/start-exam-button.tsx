@@ -12,9 +12,14 @@ export function StartExamButton({ examId, label = "开始考试" }: { examId: st
   const [loading, setLoading] = useState(false);
 
   async function start() {
+    // 在用户手势中进入全屏，保证浏览器允许自动全屏
+    if (document.fullscreenEnabled && !document.fullscreenElement) {
+      void document.documentElement.requestFullscreen().catch(() => {});
+    }
     setLoading(true);
     const result = await apiRequest(`/api/exams/${examId}/start`, { method: "POST" });
     if (!result.ok) {
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
       setLoading(false);
       toast.error(result.error);
       return;

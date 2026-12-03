@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarPlus, Loader2 } from "lucide-react";
-import { QUESTION_TYPES, TYPE_LABELS, type QuestionType } from "@/lib/constants";
+import { QUESTION_TYPES, TYPE_LABELS, autoSectionCounts, type QuestionType } from "@/lib/constants";
 import type { ExamSection } from "@/lib/types";
 import { apiRequest } from "@/lib/client";
 import { Button } from "@/components/ui/button";
@@ -77,6 +77,14 @@ export function CreateExamDialog({
     }
     return map;
   }, [banks, bankIds]);
+
+  // 所选题库变化时，按可用题量自动分配各题型数量
+  useEffect(() => {
+    const counts = autoSectionCounts(available);
+    setSections((prev) =>
+      Object.fromEntries(QUESTION_TYPES.map((type) => [type, { ...prev[type], count: counts[type] }]))
+    );
+  }, [available]);
 
   const totalScore = QUESTION_TYPES.reduce(
     (sum, type) => sum + Math.max(0, sections[type]?.count || 0) * Math.max(0, sections[type]?.score || 0),
@@ -214,7 +222,10 @@ export function CreateExamDialog({
             </div>
 
             <div>
-              <Label className="mb-2 block">题型与分值</Label>
+              <Label className="mb-1 block">题型与分值</Label>
+              <p className="mb-2 text-xs text-muted-foreground">
+                已按所选题库的可用题量自动分配（单选 40 / 多选 20 / 判断 20 / 填空 10 / 问答 5 为上限），可手动调整。
+              </p>
               <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {QUESTION_TYPES.map((type) => (
                   <div key={type} className="rounded-lg border p-3">

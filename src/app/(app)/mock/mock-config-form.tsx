@@ -1,12 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { ArrowLeft, Play, Shuffle } from "lucide-react";
 import { apiRequest } from "@/lib/client";
-import { QUESTION_TYPES, TYPE_LABELS, DIFFICULTY_LABELS, type QuestionType } from "@/lib/constants";
+import {
+  QUESTION_TYPES,
+  TYPE_LABELS,
+  DIFFICULTY_LABELS,
+  autoSectionCounts,
+  type QuestionType,
+} from "@/lib/constants";
 import type { ExamSection } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -58,6 +64,14 @@ export function MockConfigForm({
     return map;
   }, [banks, selected]);
 
+  // 所选题库变化时，按可用题量自动分配各题型数量
+  useEffect(() => {
+    const counts = autoSectionCounts(available);
+    setSections((prev) =>
+      Object.fromEntries(QUESTION_TYPES.map((type) => [type, { ...prev[type], count: counts[type] }]))
+    );
+  }, [available]);
+
   const totalScore = useMemo(
     () =>
       QUESTION_TYPES.reduce(
@@ -105,6 +119,11 @@ export function MockConfigForm({
       })
     );
 
+    // 在用户手势中进入全屏，保证浏览器允许自动全屏
+    if (document.fullscreenEnabled && !document.fullscreenElement) {
+      void document.documentElement.requestFullscreen().catch(() => {});
+    }
+
     setLoading(true);
     const result = await apiRequest<{ attemptId: string }>("/api/practice/attempts", {
       method: "POST",
@@ -119,6 +138,7 @@ export function MockConfigForm({
     });
     setLoading(false);
     if (!result.ok) {
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
       toast.error(result.error);
       return;
     }
@@ -187,6 +207,9 @@ export function MockConfigForm({
               <CardTitle>题型与分值</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
+              <p className="text-xs text-muted-foreground">
+                已按所选题库的可用题量自动分配（单选 40 / 多选 20 / 判断 20 / 填空 10 / 问答 5 为上限），可手动调整。
+              </p>
               {QUESTION_TYPES.map((type) => (
                 <div key={type} className="rounded-lg border p-3">
                   <div className="mb-2 flex items-center justify-between">

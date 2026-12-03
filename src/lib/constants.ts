@@ -46,6 +46,22 @@ export const DIFFICULTY_LABELS: Record<number, string> = {
   3: "困难",
 };
 
+/** 自动分配题量时各题型的参考上限，实际取题库可用量与上限的较小值。 */
+export const AUTO_COUNT_CAPS: Record<QuestionType, number> = {
+  single: 40,
+  multiple: 20,
+  judge: 20,
+  fill: 10,
+  qa: 5,
+};
+
+/** 依据所选题库的可用题量，为各题型自动分配一个合理的数量。 */
+export function autoSectionCounts(available: Record<string, number>): Record<QuestionType, number> {
+  return Object.fromEntries(
+    QUESTION_TYPES.map((type) => [type, Math.min(available[type] || 0, AUTO_COUNT_CAPS[type])])
+  ) as Record<QuestionType, number>;
+}
+
 export const MODE_LABELS: Record<string, string> = {
   recite: "背题模式",
   practice: "普通练习",

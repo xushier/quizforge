@@ -23,6 +23,7 @@ import type { QuestionDTO } from "@/lib/types";
 import { QuestionView } from "@/components/question-view";
 import { AnswerCard } from "@/components/answer-card";
 import { ReportDialog } from "@/components/report-dialog";
+import { useExamFocusMode } from "@/components/exam-focus";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/misc";
 import {
@@ -52,6 +53,7 @@ export function MockRunner({
   showCard?: boolean;
 }) {
   const router = useRouter();
+  useExamFocusMode();
   const [answers, setAnswers] = useState<Record<string, unknown>>(initialAnswers);
   const [current, setCurrent] = useState(0);
   const [marked, setMarked] = useState<Record<string, boolean>>({});
@@ -63,6 +65,7 @@ export function MockRunner({
   const [submitOpen, setSubmitOpen] = useState(false);
   const [reportId, setReportId] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fullscreenSupported, setFullscreenSupported] = useState(false);
   const [cardOpen, setCardOpen] = useState(showCard !== false);
   const submittedRef = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -109,6 +112,13 @@ export function MockRunner({
     document.addEventListener("fullscreenchange", onChange);
     onChange();
     return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  useEffect(() => {
+    setFullscreenSupported(!!document.fullscreenEnabled);
+    if (document.fullscreenEnabled && !document.fullscreenElement) {
+      void document.documentElement.requestFullscreen().catch(() => {});
+    }
   }, []);
 
   useEffect(() => {
@@ -162,7 +172,7 @@ export function MockRunner({
 
   return (
     <div className="min-h-[80vh]">
-      <div className="sticky top-16 z-10 -mx-4 mb-4 border-b bg-background/95 px-4 py-3 backdrop-blur lg:-mx-8 lg:px-8">
+      <div className="sticky top-0 z-10 -mx-4 mb-4 border-b bg-background/95 px-4 py-3 backdrop-blur lg:-mx-8 lg:px-8">
         <div className="flex flex-wrap items-center gap-3">
           <Badge variant="soft">模拟考试</Badge>
           <div className={cn("flex items-center gap-1.5 text-sm font-semibold tabular-nums", timeLow && "text-destructive")}>
@@ -185,6 +195,15 @@ export function MockRunner({
           </div>
         </div>
       </div>
+
+      {fullscreenSupported && !isFullscreen && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm">
+          <span className="text-amber-700 dark:text-amber-300">当前未处于全屏状态，建议全屏作答以保持专注</span>
+          <Button variant="outline" size="sm" onClick={() => void toggleFullscreen()}>
+            <Maximize /> 进入全屏
+          </Button>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
         <div>

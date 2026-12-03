@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import {
   Bell,
   BookOpenCheck,
@@ -24,6 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 import { LogoMark } from "@/components/logo";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { ExamFocusContext } from "@/components/exam-focus";
 import { Button } from "@/components/ui/button";
 import { DialogTitle, Sheet, SheetContent } from "@/components/ui/dialog";
 import {
@@ -177,7 +179,21 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [examFocus, setExamFocus] = useState(false);
   const router = useRouter();
+
+  useEffect(() => {
+    if (!examFocus) return;
+    const blockNavigation = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.("a");
+      if (!link) return;
+      event.preventDefault();
+      event.stopPropagation();
+      toast.error("考试进行中，请先交卷再离开");
+    };
+    document.addEventListener("click", blockNavigation, true);
+    return () => document.removeEventListener("click", blockNavigation, true);
+  }, [examFocus]);
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -186,25 +202,34 @@ export function AppShell({
   }
 
   return (
-    <div className="min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r bg-card lg:block">
-        <SidebarContent user={user} site={site} unreadCount={unreadCount} />
-      </aside>
+    <ExamFocusContext.Provider value={setExamFocus}>
+      <div className="min-h-screen">
+        <aside
+          className={cn(
+            "fixed inset-y-0 left-0 z-30 w-64 border-r bg-card",
+            examFocus ? "hidden" : "hidden lg:block"
+          )}
+        >
+          <SidebarContent user={user} site={site} unreadCount={unreadCount} />
+        </aside>
 
-      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-72 p-0">
-          <DialogTitle className="sr-only">导航菜单</DialogTitle>
-          <SidebarContent
-            user={user}
-            site={site}
-            unreadCount={unreadCount}
-            onNavigate={() => setMobileOpen(false)}
-          />
-        </SheetContent>
-      </Sheet>
+        {!examFocus && (
+          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+            <SheetContent side="left" className="w-72 p-0">
+              <DialogTitle className="sr-only">导航菜单</DialogTitle>
+              <SidebarContent
+                user={user}
+                site={site}
+                unreadCount={unreadCount}
+                onNavigate={() => setMobileOpen(false)}
+              />
+            </SheetContent>
+          </Sheet>
+        )}
 
-      <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur-md lg:px-6">
+        <div className={cn(!examFocus && "lg:pl-64")}>
+          {!examFocus && (
+            <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur-md lg:px-6">
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label="打开菜单">
             <Menu className="h-5 w-5" />
           </Button>
@@ -260,9 +285,11 @@ export function AppShell({
             </DropdownMenu>
           </div>
         </header>
+          )}
 
-        <main className="mx-auto w-full max-w-[1440px] px-4 py-6 lg:px-8 lg:py-8">{children}</main>
+          <main className="mx-auto w-full max-w-[1440px] px-4 py-6 lg:px-8 lg:py-8">{children}</main>
+        </div>
       </div>
-    </div>
+    </ExamFocusContext.Provider>
   );
 }
