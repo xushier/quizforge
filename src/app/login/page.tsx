@@ -57,7 +57,7 @@ export default async function LoginPage() {
             </ul>
           </div>
 
-          <p className="text-xs text-primary-foreground/60">开源通用题库与考试系统 · 支持 Docker 部署</p>
+          <p className="text-xs text-primary-foreground/60">开源通用题库与考试系统</p>
         </div>
 
         <div className="flex flex-col justify-center p-8 sm:p-12">
@@ -73,11 +73,8 @@ export default async function LoginPage() {
             </div>
           </div>
           <h1 className="text-2xl font-bold tracking-tight">登录</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">使用管理员分配的账号登录系统</p>
           <LoginForm />
-          <p className="mt-8 text-center text-xs text-muted-foreground">
-            首次部署请使用环境变量 ADMIN_USERNAME / ADMIN_PASSWORD 配置的初始管理员账号
-          </p>
+          <p className="mt-8 text-center text-xs text-muted-foreground">作者：段松博</p>
         </div>
       </div>
     </div>

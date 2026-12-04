@@ -388,10 +388,45 @@ ${context || "（无相关资料）"}`;
   const parsed = extractJsonFromText(response);
   if (parsed && typeof parsed === "object") {
     const analysis = (parsed as Record<string, unknown>).analysis;
-    return typeof analysis === "string" ? analysis.trim() : "";
+    const text = typeof analysis === "string" ? analysis.trim() : "";
+    return isUnsupportedAnalysis(text) ? "" : text;
   }
   const fallback = response.replace(/```(?:json)?/gi, "").replace(/```/g, "").trim();
-  return fallback.startsWith("{") ? "" : fallback;
+  if (fallback.startsWith("{")) return "";
+  return isUnsupportedAnalysis(fallback) ? "" : fallback;
+}
+
+/** 视为“依据不足/可疑”的解析关键词，用于过滤与重新生成 */
+export const UNSUPPORTED_ANALYSIS_KEYWORDS = [
+  "未包含",
+  "无法依据",
+  "仅提供",
+  "仅给出",
+  "仅包含",
+  "缺乏足够",
+  "未找到",
+  "找不到",
+  "无法确定",
+  "资料不足",
+  "知识库中未",
+  "没有足够",
+];
+
+/** 判断解析是否为“资料不足/未找到依据”等无效内容，避免写入伪解析。 */
+export function isUnsupportedAnalysis(text: string): boolean {
+  const compact = text.replace(/\s/g, "");
+  if (!compact || compact.length < 6) return true;
+  if (UNSUPPORTED_ANALYSIS_KEYWORDS.some((keyword) => compact.includes(keyword))) return true;
+  const patterns = [/无法判断/, /无法从/, /无法回答/, /资料中(未|没有)/, /未提供(足够|相关)/, /未提及/, /抱歉/];
+  return patterns.some((pattern) => pattern.test(compact));
+}
+
+export interface RelevantChunks {
+  context: string;
+  /** 最佳分块命中的两字词组数量 */
+  score: number;
+  /** 最佳命中数占题干词组总数的比例 */
+  ratio: number;
 }
 
 /** 依据题干关键词从知识库分块中挑选最相关的若干片段。 */
@@ -400,7 +435,7 @@ export function selectRelevantChunks(
   chunks: Array<{ content: string }>,
   limit = 3,
   maxLength = 6000
-): string {
+): RelevantChunks {
   const normalize = (value: string) => value.replace(/\s/g, "").toLowerCase();
   const target = normalize(questionText);
   const targetGrams = new Set<string>();
@@ -425,5 +460,15 @@ export function selectRelevantChunks(
     }
     total += `${total ? "\n---\n" : ""}${item.chunk.content}`;
   }
-  return total;
+  const score = scored[0]?.score ?? 0;
+  return {
+    context: total,
+    score,
+    ratio: targetGrams.size > 0 ? score / targetGrams.size : 0,
+  };
+}
+
+/** 检索结果是否足够相关；不相关时不应调用 AI，直接留空解析。 */
+export function isContextRelevant(result: Pick<RelevantChunks, "score" | "ratio">): boolean {
+  return result.score >= 4 && result.ratio >= 0.12;
 }

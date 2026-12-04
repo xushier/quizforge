@@ -59,6 +59,18 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   });
 }
 
+export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+  const { id } = await params;
+  const attempt = await getAttempt(auth.user.id, id);
+  if (!attempt) return fail("练习记录不存在", 404);
+  if (attempt.status === "submitted") return fail("已完成的练习不能删除");
+
+  await prisma.practiceAttempt.delete({ where: { id } });
+  return ok({ ok: true });
+}
+
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireApiUser();
   if (auth.response) return auth.response;

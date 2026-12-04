@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, CheckCircle2, Flag, Star } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Flag, Sparkles, Star } from "lucide-react";
 import type { QuestionDTO } from "@/lib/types";
 import { isQuestionAnswered } from "@/lib/question";
 import { apiRequest, toggleFavorite } from "@/lib/client";
@@ -34,12 +34,14 @@ export function PracticeRunner({
   bankName,
   questions,
   initialAnswers,
+  aiAnalysisEnabled,
 }: {
   attemptId: string;
   mode: "recite" | "practice";
   bankName: string;
   questions: QuestionDTO[];
   initialAnswers: Record<string, unknown>;
+  aiAnalysisEnabled: boolean;
 }) {
   const router = useRouter();
   const [answers, setAnswers] = useState<Record<string, unknown>>(initialAnswers);
@@ -52,6 +54,8 @@ export function PracticeRunner({
   const [reportId, setReportId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [autoAdvance, setAutoAdvance] = useState(true);
+  const [aiAnalyses, setAiAnalyses] = useState<Record<string, string>>({});
+  const [aiLoadingId, setAiLoadingId] = useState<string | null>(null);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -96,6 +100,25 @@ export function PracticeRunner({
     }
     setFavorites((prev) => ({ ...prev, [questionId]: result.data.favorite }));
     toast.success(result.data.favorite ? "已收藏" : "已取消收藏");
+  }
+
+  async function loadAnalysis(questionId: string) {
+    if (aiLoadingId) return;
+    setAiLoadingId(questionId);
+    const result = await apiRequest<{ analysis: string; cached: boolean; reason?: string }>(
+      `/api/questions/${questionId}/analysis`,
+      { method: "POST" }
+    );
+    setAiLoadingId(null);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    if (!result.data.analysis) {
+      toast.info("知识库中没有找到足够依据，无法生成解析");
+      return;
+    }
+    setAiAnalyses((prev) => ({ ...prev, [questionId]: result.data.analysis }));
   }
 
   async function check(question: QuestionDTO) {
@@ -213,7 +236,11 @@ export function PracticeRunner({
 
       {question && (
         <QuestionView
-          question={{ ...question, favorite: favorites[question.id] }}
+          question={{
+            ...question,
+            favorite: favorites[question.id],
+            analysis: aiAnalyses[question.id] ?? question.analysis,
+          }}
           index={current}
           total={questions.length}
           value={answers[question.id]}
@@ -227,6 +254,31 @@ export function PracticeRunner({
               : null
           }
         />
+      )}
+
+      {question && mode === "practice" && aiAnalysisEnabled && (
+        <div className="mt-3">
+          {aiAnalyses[question.id] ? (
+            !revealed[question.id] && (
+              <div className="rounded-xl border border-dashed bg-muted/40 p-4 text-sm">
+                <p className="mb-1 flex items-center gap-1.5 font-medium">
+                  <Sparkles className="h-4 w-4 text-primary" /> AI 解析
+                </p>
+                <p className="whitespace-pre-wrap text-muted-foreground">{aiAnalyses[question.id]}</p>
+              </div>
+            )
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void loadAnalysis(question.id)}
+              disabled={aiLoadingId === question.id}
+            >
+              <Sparkles />
+              {aiLoadingId === question.id ? "AI 解析生成中…" : "AI 解析"}
+            </Button>
+          )}
+        </div>
       )}
 
       {grade && (

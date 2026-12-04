@@ -19,7 +19,7 @@ export const DEFAULT_EXTRACT_PROMPT = `你是一名专业的题库整理助手�
 export const DEFAULT_ANALYSIS_PROMPT = `你是一名严谨的题库解析编写助手。用户会提供一道题目及其相关的知识点资料。请仅依据资料内容，为题目撰写简洁、准确的解析，说明正确答案的依据。
 
 要求：
-1. 若资料中没有足够信息支撑答案解析，返回 {"analysis":""}；
+1. 若资料中没有足够信息支撑答案解析，返回 {"analysis":""}，不要输出“未找到、资料不足、无法确定”之类的说明文字；
 2. 不要编造资料以外的内容；
 3. 解析使用中文，尽量在 150 字以内；
 4. 只输出 JSON：{"analysis":"..."}。`;
@@ -33,6 +33,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
 
   "practice.defaultCount": "30",
   "practice.defaultShuffleOptions": "true",
+  "practice.aiAnalysis": "false",
   "practice.qaExcellentThreshold": "85",
   "practice.qaGoodThreshold": "60",
   "practice.qaFairThreshold": "40",

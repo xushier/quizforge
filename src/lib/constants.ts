@@ -1,5 +1,5 @@
 export const APP_NAME = "QuizForge";
-export const APP_VERSION = "1.3.0";
+export const APP_VERSION = "1.4.0";
 export const APP_AUTHOR = "段松博";
 export const APP_REPO = "https://github.com/xushier/quizforge";
 export const APP_DESCRIPTION = "通用题库与考试系统";
@@ -222,6 +222,18 @@ export const MODE_LABELS: Record<string, string> = {
 };
 
 export const CHANGELOG = [
+  {
+    version: "1.4.0",
+    date: "2026-12-04",
+    changes: [
+      "题库解析管理新增范围选择：可补全缺失/可疑解析，或全量重新解析并覆盖旧结果",
+      "新增一键清空全部解析、清空可疑解析（含“未包含、无法依据、仅提供、仅给出、仅包含、缺乏足够”等字眼）",
+      "练习页「AI 解析」改为管理员开关控制，默认关闭，可在系统设置中开启",
+      "知识库解析生成新增依据不足过滤与唯一进度统计，避免写入伪解析和重复计数",
+      "支持在首页最近练习中删除未完成的进行中记录",
+      "登录页文案调整，侧边栏「关于系统」样式与菜单项统一",
+    ],
+  },
   {
     version: "1.3.0",
     date: "2026-12-03",

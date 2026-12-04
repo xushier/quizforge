@@ -17,6 +17,7 @@ import { MODE_LABELS } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, EmptyState, PageHeader, StatCard } from "@/components/ui/misc";
+import { DeleteAttemptButton } from "@/components/delete-attempt-button";
 
 export const dynamic = "force-dynamic";
 
@@ -143,23 +144,28 @@ export default async function DashboardPage() {
               ) : (
                 <div className="space-y-3">
                   {attempts.map((attempt) => (
-                    <Link
+                    <div
                       key={attempt.id}
-                      href={attempt.status === "submitted" ? `/practice/result/${attempt.id}` : `/practice/session/${attempt.id}`}
                       className="flex items-center justify-between gap-3 rounded-lg border p-3 transition-colors hover:bg-accent/50"
                     >
-                      <div>
+                      <Link
+                        href={attempt.status === "submitted" ? `/practice/result/${attempt.id}` : `/practice/session/${attempt.id}`}
+                        className="min-w-0 flex-1"
+                      >
                         <p className="text-sm font-medium">{MODE_LABELS[attempt.mode] || attempt.mode}</p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
                           {timeAgo(attempt.startedAt)} · {safeJson<string[]>(attempt.questionIds, []).length} 道题
                         </p>
+                      </Link>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Badge variant={attempt.status === "submitted" ? "success" : "warning"}>
+                          {attempt.status === "submitted"
+                            ? `${attempt.score}/${attempt.totalScore} 分`
+                            : "进行中"}
+                        </Badge>
+                        {attempt.status !== "submitted" && <DeleteAttemptButton attemptId={attempt.id} />}
                       </div>
-                      <Badge variant={attempt.status === "submitted" ? "success" : "warning"}>
-                        {attempt.status === "submitted"
-                          ? `${attempt.score}/${attempt.totalScore} 分`
-                          : "进行中"}
-                      </Badge>
-                    </Link>
+                    </div>
                   ))}
                 </div>
               )}

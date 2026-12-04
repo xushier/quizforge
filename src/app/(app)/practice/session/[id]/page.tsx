@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requirePageUser } from "@/lib/page";
 import { safeJson } from "@/lib/utils";
 import { parseOptions, toQuestionDTO } from "@/lib/question";
+import { getSettings } from "@/lib/settings";
 import type { PracticeConfig } from "@/lib/types";
 import { PracticeRunner } from "@/components/practice-runner";
 import { MockRunner } from "@/components/mock-runner";
@@ -29,7 +30,7 @@ export default async function PracticeSessionPage({ params }: { params: Promise<
     return <p className="text-sm text-muted-foreground">本次练习没有题目。</p>;
   }
 
-  const [questions, banks, favorites, wrongRecords] = await Promise.all([
+  const [questions, banks, favorites, wrongRecords, settings] = await Promise.all([
     prisma.question.findMany({ where: { id: { in: questionIds } } }),
     prisma.questionBank.findMany({
       where: { id: { in: config.bankIds || [] } },
@@ -43,6 +44,7 @@ export default async function PracticeSessionPage({ params }: { params: Promise<
       where: { userId: user.id, questionId: { in: questionIds } },
       select: { questionId: true, wrongCount: true },
     }),
+    getSettings(),
   ]);
 
   const questionMap = new Map(questions.map((question) => [question.id, question]));
@@ -89,6 +91,7 @@ export default async function PracticeSessionPage({ params }: { params: Promise<
       bankName={bankName}
       questions={dtoList}
       initialAnswers={safeJson<Record<string, unknown>>(attempt.answers, {})}
+      aiAnalysisEnabled={settings["practice.aiAnalysis"] === "true"}
     />
   );
 }

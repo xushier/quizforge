@@ -9,6 +9,7 @@ import { formatDateTime } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileDrop } from "@/components/ui/file-drop";
+import { ConfirmDialog } from "@/components/ui/confirm";
 import { Badge } from "@/components/ui/misc";
 
 interface DocumentItem {
@@ -34,11 +35,15 @@ export function DocumentsPanel({
   const [uploading, setUploading] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [scope, setScope] = useState<"missing" | "all">("missing");
+  const [clearScope, setClearScope] = useState<"all" | "suspect" | null>(null);
+  const [clearing, setClearing] = useState(false);
   const [progress, setProgress] = useState<{
     processed: number;
     updated: number;
     skipped: number;
     remaining: number;
+    total: number;
   } | null>(null);
 
   async function upload(file: File) {
@@ -74,18 +79,23 @@ export function DocumentsPanel({
     let processed = 0;
     let updatedTotal = 0;
     let skippedTotal = 0;
-    let remaining = emptyAnalysisCount;
+    let total = 0;
+    let remaining = 1;
+    const excludeIds: string[] = [];
     try {
-      while (remaining > 0) {
+      while (true) {
         const result = await apiRequest<{
           processed: number;
+          processedIds: string[];
           updated: number;
           skipped: number;
+          skippedIds: string[];
           remaining: number;
+          total: number;
           errors: string[];
         }>(`/api/admin/banks/${bankId}/generate-analysis`, {
           method: "POST",
-          body: JSON.stringify({ limit: 30 }),
+          body: JSON.stringify({ limit: 30, scope, excludeIds }),
         });
         if (!result.ok) {
           toast.error(result.error);
@@ -94,21 +104,42 @@ export function DocumentsPanel({
         processed += result.data.processed;
         updatedTotal += result.data.updated;
         skippedTotal += result.data.skipped;
+        total = result.data.total;
         remaining = result.data.remaining;
-        setProgress({ processed, updated: updatedTotal, skipped: skippedTotal, remaining });
-        if (result.data.updated === 0) {
-          const detail = result.data.errors[0] ? `：${result.data.errors[0]}` : "";
-          toast.warning(`AI 未返回新的解析${detail}`);
+        excludeIds.push(...result.data.processedIds);
+        setProgress({ processed, updated: updatedTotal, skipped: skippedTotal, remaining, total });
+        if (result.data.processed === 0) break;
+        if (result.data.updated === 0 && result.data.errors.length > 0) {
+          toast.warning(`AI 调用失败：${result.data.errors[0]}`);
           break;
         }
       }
       if (remaining === 0) {
         toast.success(`解析生成完成，共写入 ${updatedTotal} 条`);
+      } else if (updatedTotal > 0) {
+        toast.warning(`已生成 ${updatedTotal} 条解析，另有 ${remaining} 道题因知识库依据不足未生成`);
       }
     } finally {
       setGenerating(false);
       router.refresh();
     }
+  }
+
+  async function clearAnalysis() {
+    if (!clearScope) return;
+    setClearing(true);
+    const result = await apiRequest<{ count: number }>(`/api/admin/banks/${bankId}/clear-analysis`, {
+      method: "POST",
+      body: JSON.stringify({ scope: clearScope }),
+    });
+    setClearing(false);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success(`已清空 ${result.data.count} 道题的解析`);
+    setClearScope(null);
+    router.refresh();
   }
 
   return (
@@ -152,11 +183,24 @@ export function DocumentsPanel({
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <CardTitle>知识文档（{documents.length}）</CardTitle>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant={emptyAnalysisCount > 0 ? "warning" : "success"}>
               {emptyAnalysisCount > 0 ? `${emptyAnalysisCount} 道题暂无解析` : "全部题目已有解析"}
             </Badge>
-            <Button onClick={() => void generate()} disabled={generating || !aiReady || emptyAnalysisCount === 0}>
+            <select
+              className="h-9 rounded-md border bg-background px-2 text-sm"
+              value={scope}
+              onChange={(event) => setScope(event.target.value === "all" ? "all" : "missing")}
+              disabled={generating}
+              title="选择解析生成范围"
+            >
+              <option value="missing">补全缺失/可疑解析</option>
+              <option value="all">全量重新解析（覆盖）</option>
+            </select>
+            <Button
+              onClick={() => void generate()}
+              disabled={generating || !aiReady || (scope === "missing" && emptyAnalysisCount === 0)}
+            >
               {generating ? (
                 <>
                   <Loader2 className="animate-spin" /> 生成中…
@@ -170,11 +214,36 @@ export function DocumentsPanel({
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
+            <span className="text-sm font-medium">解析清理</span>
+            <span className="text-xs text-muted-foreground">操作不可恢复，知识文档不受影响</span>
+            <div className="ml-auto flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setClearScope("suspect")}
+                disabled={generating || clearing}
+              >
+                清空可疑解析
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-destructive"
+                onClick={() => setClearScope("all")}
+                disabled={generating || clearing}
+              >
+                清空所有解析
+              </Button>
+            </div>
+          </div>
+
           {progress && (
             <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
               <p>
-                已处理 {progress.processed} 道题，成功写入 {progress.updated} 条解析，跳过 {progress.skipped} 道，
-                剩余 {progress.remaining} 道待处理。
+                已处理 {progress.processed}
+                {progress.total > 0 ? ` / 共 ${progress.total}` : ""} 道题，成功写入 {progress.updated} 条解析，跳过{" "}
+                {progress.skipped} 道，剩余 {progress.remaining} 道待处理。
               </p>
               {generating ? (
                 <p className="mt-1 text-xs text-muted-foreground">正在继续生成，请保持页面打开…</p>
@@ -219,6 +288,23 @@ export function DocumentsPanel({
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={clearScope !== null}
+        onOpenChange={(open) => {
+          if (!open) setClearScope(null);
+        }}
+        title={clearScope === "suspect" ? "清空可疑解析？" : "清空所有解析？"}
+        description={
+          clearScope === "suspect"
+            ? "将清空包含“未包含、无法依据、仅提供、仅给出、仅包含、缺乏足够”等字眼的解析，之后可重新生成。"
+            : "将清空该题库全部题目的解析，操作不可恢复；知识文档不会受影响。"
+        }
+        destructive
+        confirmText="确认清空"
+        loading={clearing}
+        onConfirm={() => void clearAnalysis()}
+      />
     </div>
   );
 }

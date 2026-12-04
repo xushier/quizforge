@@ -325,6 +325,21 @@ export function SettingsForm({
               </div>
             </div>
 
+            <div className="flex items-center justify-between rounded-lg border px-3 py-2.5">
+              <div>
+                <p className="text-sm font-medium">练习页显示「AI 解析」按钮</p>
+                <p className="text-xs text-muted-foreground">
+                  开启后用户可在练习中按需调用 AI 生成当前题解析，生成结果会缓存
+                </p>
+              </div>
+              <Switch
+                checked={values["practice.aiAnalysis"] === "true"}
+                onCheckedChange={(checked) =>
+                  update("practice.aiAnalysis", checked ? "true" : "false")
+                }
+              />
+            </div>
+
             <div className="rounded-xl border p-4">
               <p className="text-sm font-medium">问答题相似度评分</p>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -447,6 +462,7 @@ export function SettingsForm({
                   void saveSection("practice", [
                     "practice.defaultCount",
                     "practice.defaultShuffleOptions",
+                    "practice.aiAnalysis",
                     "practice.qaExcellentThreshold",
                     "practice.qaGoodThreshold",
                     "practice.qaFairThreshold",

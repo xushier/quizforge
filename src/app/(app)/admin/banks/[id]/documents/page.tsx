@@ -31,7 +31,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ id: 
     <div>
       <PageHeader
         title={`知识库 · ${bank.name}`}
-        description="上传题库相关知识文档，AI 会基于文档内容为缺少解析的题目生成解析"
+        description="上传题库相关知识文档，AI 会基于文档内容为题目生成或重新生成解析"
         actions={
           <Button variant="outline" asChild>
             <Link href={`/admin/banks/${bank.id}`}>

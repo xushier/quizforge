@@ -4,7 +4,7 @@ QuizForge 是一套开源、可自定义品牌的多用户题库练习与考试�
 
 - 作者：段松博
 - 仓库：<https://github.com/xushier/quizforge>
-- 版本：1.3.0
+- 版本：1.4.0
 - 许可：MIT
 
 ## 功能特性
@@ -49,7 +49,7 @@ docker run -d \
 
 访问 <http://localhost:3000>，使用 `admin / admin123` 登录，并立即在「个人设置」中修改密码。
 
-镜像支持 `linux/amd64` 与 `linux/arm64`。版本镜像可使用 `ghcr.io/xushier/quizforge:1.3.0`。
+镜像支持 `linux/amd64` 与 `linux/arm64`。版本镜像可使用 `ghcr.io/xushier/quizforge:1.4.0`。
 
 ### Docker Compose
 
@@ -167,7 +167,7 @@ docker run --rm -v quizforge-data:/data -v "$PWD":/backup alpine \
 GitHub Actions 工作流 `.github/workflows/docker.yml` 会在推送到 `main` 或推送 `v*` 标签时，构建并推送 `linux/amd64` 与 `linux/arm64` 镜像到 GHCR：
 
 - `main` 分支：`latest`；
-- `v1.3.0` 标签：`latest` 与 `1.3.0`（每次发布只产生当前版本与 `latest` 两个标签）。
+- `v1.4.0` 标签：`latest` 与 `1.4.0`（每次发布只产生当前版本与 `latest` 两个标签）。
 
 本地构建：
 

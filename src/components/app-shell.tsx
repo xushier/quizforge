@@ -181,11 +181,11 @@ function SidebarContent({
           onClick={onNavigate}
           title={collapsed ? "关于系统" : undefined}
           className={cn(
-            "group flex items-center rounded-lg border border-primary/25 bg-primary/5 font-medium text-primary transition-colors hover:border-primary/40 hover:bg-primary/10",
-            collapsed ? "justify-center p-2.5" : "gap-2.5 px-3 py-2.5 text-sm"
+            "group flex items-center rounded-lg text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+            collapsed ? "justify-center p-2" : "gap-3 px-3 py-2"
           )}
         >
-          <Info className="h-4 w-4 shrink-0" />
+          <Info className="h-[18px] w-[18px] shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
           {!collapsed && (
             <>
               <span className="flex-1">关于系统</span>

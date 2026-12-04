@@ -1,7 +1,13 @@
 import { prisma } from "@/lib/db";
+import { Prisma } from "@prisma/client";
 import { fail, ok, readJson, requireApiAdmin } from "@/lib/api";
 import { getAIConfig } from "@/lib/settings";
-import { generateAnalysisWithAI, selectRelevantChunks } from "@/lib/ai";
+import {
+  UNSUPPORTED_ANALYSIS_KEYWORDS,
+  generateAnalysisWithAI,
+  isContextRelevant,
+  selectRelevantChunks,
+} from "@/lib/ai";
 import { parseOptions } from "@/lib/question";
 
 export const maxDuration = 300;
@@ -17,8 +23,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!config) return fail("请先在系统设置中配置 AI 接口");
   const aiConfig = config;
 
-  const body = await readJson<{ limit?: number }>(request);
+  const body = await readJson<{ limit?: number; excludeIds?: string[]; scope?: "missing" | "all" }>(request);
   const limit = Math.min(100, Math.max(1, Math.trunc(Number(body.limit) || 40)));
+  // 全量重新解析会覆盖已有解析；默认只补全缺失或可疑解析
+  const scope = body.scope === "all" ? "all" : "missing";
+  // 本次点击中已经尝试过的题目，避免下一批反复重试导致统计翻倍
+  const excludeIds = Array.isArray(body.excludeIds)
+    ? [...new Set(body.excludeIds.filter((item): item is string => typeof item === "string"))].slice(0, 10000)
+    : [];
 
   const chunks = await prisma.knowledgeChunk.findMany({
     where: { document: { bankId: id } },
@@ -27,14 +39,30 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   });
   if (chunks.length === 0) return fail("该题库还没有知识文档，请先上传");
 
+  const scopeWhere: Prisma.QuestionWhereInput =
+    scope === "all"
+      ? { bankId: id, status: "active" }
+      : {
+          bankId: id,
+          status: "active",
+          OR: [
+            { analysis: "" },
+            ...UNSUPPORTED_ANALYSIS_KEYWORDS.map((keyword) => ({ analysis: { contains: keyword } })),
+          ],
+        };
+
   const questions = await prisma.question.findMany({
-    where: { bankId: id, status: "active", analysis: "" },
+    where: {
+      ...scopeWhere,
+      ...(excludeIds.length > 0 ? { id: { notIn: excludeIds } } : {}),
+    },
     take: limit,
     orderBy: { createdAt: "asc" },
   });
 
   let updated = 0;
   let skipped = 0;
+  const skippedIds: string[] = [];
   const errors: string[] = [];
 
   let cursor = 0;
@@ -46,11 +74,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       try {
         const options = parseOptions(question.options);
         const questionText = `${question.content}\n${options.map((option) => `${option.key}. ${option.text}`).join("\n")}`;
-        const context = selectRelevantChunks(questionText, chunks, 3, 6000);
+        const relevant = selectRelevantChunks(questionText, chunks, 3, 6000);
+        // 知识库中没有足够相关的内容，直接留空，不调用 AI 生成“找不到”的伪解析
+        if (!isContextRelevant(relevant)) {
+          skipped++;
+          skippedIds.push(question.id);
+          continue;
+        }
         const analysis = await generateAnalysisWithAI(
           aiConfig,
           { type: question.type, content: question.content, options },
-          context
+          relevant.context
         );
         if (analysis.trim()) {
           await prisma.question.update({
@@ -60,9 +94,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           updated++;
         } else {
           skipped++;
+          skippedIds.push(question.id);
         }
       } catch (error) {
         skipped++;
+        skippedIds.push(question.id);
         errors.push(error instanceof Error ? error.message : "未知错误");
       }
     }
@@ -71,15 +107,23 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // 并发处理，避免逐题串行等待
   await Promise.all(Array.from({ length: Math.min(3, questions.length) }, () => worker()));
 
-  const remaining = await prisma.question.count({
-    where: { bankId: id, status: "active", analysis: "" },
-  });
+  const processedIds = questions.map((question) => question.id);
+  const attempted = [...excludeIds, ...processedIds];
+  const [remaining, total] = await Promise.all([
+    prisma.question.count({
+      where: { ...scopeWhere, ...(attempted.length > 0 ? { id: { notIn: attempted } } : {}) },
+    }),
+    prisma.question.count({ where: scopeWhere }),
+  ]);
 
   return ok({
     processed: questions.length,
+    processedIds,
     updated,
     skipped,
+    skippedIds,
     remaining,
+    total,
     errors: errors.slice(0, 5),
   });
 }
