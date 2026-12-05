@@ -4,7 +4,8 @@ FROM node:22-alpine AS base
 RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
 
-# 依赖安装与构建固定在原生构建平台执行，避免 arm64 QEMU 下 next build 触发 SIGILL。
+# 依赖安装、Prisma 生成与 next build 全部在原生构建平台执行（交叉编译），
+# 不在 arm64 QEMU 下跑构建，避免缓慢与 next build 触发 SIGILL。
 # 注意：FROM --platform 必须直接引用镜像；引用阶段名时平台标记不会生效。
 FROM --platform=$BUILDPLATFORM node:22-alpine AS builder
 RUN apk add --no-cache libc6-compat openssl
@@ -16,8 +17,11 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-# 独立的 Prisma CLI 运行环境，避免把完整开发依赖装入运行镜像
-FROM base AS prisma-cli
+# 独立的 Prisma CLI 运行环境，避免把完整开发依赖装入运行镜像。
+# 同样在构建平台安装，并显式下载 amd64 / arm64 两套 musl 引擎，运行镜像按架构自动选择。
+FROM --platform=$BUILDPLATFORM node:22-alpine AS prisma-cli
+ENV PRISMA_CLI_BINARY_TARGETS="linux-musl-openssl-3.0.x,linux-musl-arm64-openssl-3.0.x"
+RUN apk add --no-cache libc6-compat openssl
 WORKDIR /prisma
 COPY package-lock.json ./
 RUN echo '{"name":"prisma-cli-runtime","private":true}' > package.json \

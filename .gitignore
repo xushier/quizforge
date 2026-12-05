@@ -4,12 +4,14 @@ out
 dist
 build
 .env
-.env.local
-.env*.local
+.env.*
+!.env.example
 data
 uploads
 *.db
 *.db-journal
+*.db-wal
+*.db-shm
 *.sqlite
 *.log
 .DS_Store

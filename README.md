@@ -167,6 +167,7 @@ docker run --rm -v quizforge-data:/data -v "$PWD":/backup alpine \
 GitHub Actions 工作流 `.github/workflows/docker.yml` 只在推送 `v*` 版本标签时构建一次，并推送 `linux/amd64` 与 `linux/arm64` 镜像到 GHCR：
 
 - `v1.5.0` 标签：同一次构建同时产出 `latest` 与 `1.5.0` 两个镜像标签，不会重复构建。
+- arm64 的依赖安装、Prisma 生成与 `next build` 均在构建平台原生交叉完成，不在 QEMU 下执行；QEMU 仅用于最终镜像内少量 `apk`/用户初始化的组装步骤。
 
 本地构建：
 
