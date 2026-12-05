@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { requirePageUser } from "@/lib/page";
 import { safeJson, formatDuration } from "@/lib/utils";
 import { gradeQuestionSet, loadQaConfig } from "@/lib/exam";
-import { toQuestionDTO } from "@/lib/question";
+import { makeOptionOrderWithSeed, toQuestionDTO } from "@/lib/question";
 import { TYPE_LABELS, type QuestionType } from "@/lib/constants";
 import type { ExamConfig } from "@/lib/types";
 import { QuestionView } from "@/components/question-view";
@@ -101,7 +101,15 @@ export default async function ExamResultPage({ params }: { params: Promise<{ id:
           return (
             <QuestionView
               key={item.question.id}
-              question={toQuestionDTO(item.question, { reveal: true, score: item.score })}
+              question={toQuestionDTO(item.question, {
+                reveal: true,
+                score: item.score,
+                optionOrder: makeOptionOrderWithSeed(
+                  item.question,
+                  config.shuffleOptions,
+                  `${participant.id}:${item.question.id}`
+                ),
+              })}
               index={index}
               total={items.length}
               value={answers[item.question.id]}

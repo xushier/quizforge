@@ -69,6 +69,26 @@ export function QuestionView({
     return question.optionOrder.map((key) => map.get(key)).filter((item): item is Option => !!item);
   }, [question.options, question.optionOrder]);
 
+  // 选项内容按乱序排列后，重新按位置标记 A、B、C…，实现真正的选项乱序
+  const displayOptions = useMemo(
+    () =>
+      options.map((option, index) => ({
+        ...option,
+        displayKey: "ABCDEFGH"[index] || option.key,
+      })),
+    [options]
+  );
+
+  const displayKeyMap = useMemo(
+    () => new Map(displayOptions.map((option) => [option.key.toUpperCase(), option.displayKey])),
+    [displayOptions]
+  );
+
+  const answerOptions = useMemo(
+    () => displayOptions.map((option) => ({ key: option.displayKey, text: option.text })),
+    [displayOptions]
+  );
+
   const blanks = useMemo(() => {
     const expected = Array.isArray(question.answer) ? question.answer.length : 0;
     return Math.max(blankCount(question.content), expected);
@@ -84,6 +104,16 @@ export function QuestionView({
 
   const type = question.type as QuestionType;
   const correctAnswer = result?.correctAnswer ?? question.answer;
+
+  // 展示层把规范答案字母映射为重新编号后的字母
+  const displayCorrectAnswer = useMemo(() => {
+    if (!question.optionOrder || question.optionOrder.length === 0) return correctAnswer;
+    if (Array.isArray(correctAnswer)) {
+      return correctAnswer.map((key) => displayKeyMap.get(String(key).toUpperCase()) ?? key);
+    }
+    const key = String(correctAnswer ?? "");
+    return displayKeyMap.get(key.toUpperCase()) ?? key;
+  }, [correctAnswer, displayKeyMap, question.optionOrder]);
 
   return (
     <div className="rounded-xl border bg-card p-5 shadow-sm">
@@ -141,7 +171,7 @@ export function QuestionView({
 
       <div className="mt-4 space-y-2">
         {type === "single" &&
-          options.map((option) => {
+          displayOptions.map((option) => {
             const selected = String(value ?? "").toUpperCase() === option.key.toUpperCase();
             const isAnswer = reveal && String(correctAnswer ?? "").toUpperCase() === option.key.toUpperCase();
             return (
@@ -163,7 +193,7 @@ export function QuestionView({
                     selected ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40"
                   )}
                 >
-                  {option.key}
+                  {option.displayKey}
                 </span>
                 <span className="flex-1 whitespace-pre-wrap leading-6">{option.text}</span>
                 {selected && <Check className="mt-1 h-4 w-4 text-primary" />}
@@ -172,7 +202,7 @@ export function QuestionView({
           })}
 
         {type === "multiple" &&
-          options.map((option) => {
+          displayOptions.map((option) => {
             const selected = Array.isArray(value) && (value as string[]).includes(option.key);
             const isAnswer =
               reveal &&
@@ -204,7 +234,7 @@ export function QuestionView({
                     selected ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40"
                   )}
                 >
-                  {selected ? <Check className="h-3 w-3" /> : option.key}
+                  {selected ? <Check className="h-3 w-3" /> : option.displayKey}
                 </span>
                 <span className="flex-1 whitespace-pre-wrap leading-6">{option.text}</span>
               </button>
@@ -271,7 +301,7 @@ export function QuestionView({
         <div className="mt-4 space-y-2 rounded-lg bg-muted/60 p-4 text-sm">
           <p>
             <span className="font-medium text-emerald-600 dark:text-emerald-400">正确答案：</span>
-            <span className="whitespace-pre-wrap">{formatAnswerValue(type, correctAnswer, question.options)}</span>
+            <span className="whitespace-pre-wrap">{formatAnswerValue(type, displayCorrectAnswer, answerOptions)}</span>
           </p>
           {question.analysis ? (
             <p className="whitespace-pre-wrap text-muted-foreground">

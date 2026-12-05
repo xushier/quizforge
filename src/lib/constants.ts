@@ -1,5 +1,5 @@
 export const APP_NAME = "QuizForge";
-export const APP_VERSION = "1.4.0";
+export const APP_VERSION = "1.5.0";
 export const APP_AUTHOR = "段松博";
 export const APP_REPO = "https://github.com/xushier/quizforge";
 export const APP_DESCRIPTION = "通用题库与考试系统";
@@ -222,6 +222,16 @@ export const MODE_LABELS: Record<string, string> = {
 };
 
 export const CHANGELOG = [
+  {
+    version: "1.5.0",
+    date: "2026-12-06",
+    changes: [
+      "选项乱序改为真正的乱序：选项内容随机重排后重新按 A、B、C、D 编号，正确答案字母同步映射",
+      "练习、模拟考试与考试统一使用新的乱序逻辑，选中值与判分仍按原始选项，统计与错题记录不受影响",
+      "考试与模拟考试的“选项乱序”开关真正生效，考试按考生固定顺序，作答页与结果页顺序一致",
+      "数据库结构不变，历史练习与成绩记录保持兼容",
+    ],
+  },
   {
     version: "1.4.0",
     date: "2026-12-04",

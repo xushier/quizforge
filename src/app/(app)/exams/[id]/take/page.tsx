@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requirePageUser } from "@/lib/page";
 import { safeJson } from "@/lib/utils";
-import { parseOptions, toQuestionDTO } from "@/lib/question";
+import { makeOptionOrderWithSeed, parseOptions, toQuestionDTO } from "@/lib/question";
 import type { ExamConfig } from "@/lib/types";
 import { ExamRunner } from "@/components/exam-runner";
 
@@ -39,6 +39,11 @@ export default async function ExamTakePage({ params }: { params: Promise<{ id: s
       reveal: false,
       score: item.score,
       bankName: item.question.bank.name,
+      optionOrder: makeOptionOrderWithSeed(
+        item.question,
+        config.shuffleOptions,
+        `${participant.id}:${item.question.id}`
+      ),
     })
   );
 

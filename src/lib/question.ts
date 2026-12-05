@@ -2,7 +2,7 @@ import type { Question } from "@prisma/client";
 import { TYPE_LABELS, type QuestionType } from "./constants";
 import type { GradeDetail, Option, QaScoreConfig, QuestionDTO } from "./types";
 import { textSimilarity } from "./similarity";
-import { normalizeTextForCompare, safeJson } from "./utils";
+import { normalizeTextForCompare, safeJson, shuffleWithSeed } from "./utils";
 
 export function normalizeType(value: string): QuestionType | null {
   const raw = (value || "").trim().toLowerCase();
@@ -301,6 +301,17 @@ export function makeOptionOrder(question: { id: string; type: string; options: s
     [keys[i], keys[j]] = [keys[j], keys[i]];
   }
   return keys;
+}
+
+/** 按考生与题目生成稳定的选项顺序，保证考试作答页与结果页一致。 */
+export function makeOptionOrderWithSeed(
+  question: { options: string },
+  shuffleOptions: boolean,
+  seed: string
+) {
+  const keys = parseOptions(question.options).map((item) => item.key);
+  if (!shuffleOptions || keys.length < 2) return undefined;
+  return shuffleWithSeed(keys, seed);
 }
 
 export function typeLabel(type: string): string {

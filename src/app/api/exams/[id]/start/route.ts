@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { fail, ok, requireApiUser } from "@/lib/api";
 import { safeJson } from "@/lib/utils";
 import type { ExamConfig } from "@/lib/types";
-import { parseOptions } from "@/lib/question";
+import { makeOptionOrderWithSeed, parseOptions } from "@/lib/question";
 
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireApiUser();
@@ -57,6 +57,11 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       type: item.question.type,
       content: item.question.content,
       options: parseOptions(item.question.options),
+      optionOrder: makeOptionOrderWithSeed(
+        item.question,
+        config.shuffleOptions,
+        `${participant.id}:${item.question.id}`
+      ),
       score: item.score,
       bankName: item.question.bank.name,
     })),

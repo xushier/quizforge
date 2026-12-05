@@ -23,6 +23,29 @@ export function shuffle<T>(items: T[]): T[] {
   return arr;
 }
 
+/** 基于种子的稳定乱序：同一 seed 每次得到相同顺序，用于考试按考生固定选项顺序。 */
+export function shuffleWithSeed<T>(items: T[], seed: string): T[] {
+  const arr = [...items];
+  let state = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    state ^= seed.charCodeAt(i);
+    state = Math.imul(state, 16777619);
+  }
+  state = (state >>> 0) || 1;
+  const random = () => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    state >>>= 0;
+    return state / 4294967296;
+  };
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 export function formatDateTime(value: string | Date | null | undefined): string {
   if (!value) return "-";
   const date = typeof value === "string" ? new Date(value) : value;
