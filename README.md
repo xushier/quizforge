@@ -164,10 +164,9 @@ docker run --rm -v quizforge-data:/data -v "$PWD":/backup alpine \
 
 ## 构建多架构镜像
 
-GitHub Actions 工作流 `.github/workflows/docker.yml` 会在推送到 `main` 或推送 `v*` 标签时，构建并推送 `linux/amd64` 与 `linux/arm64` 镜像到 GHCR：
+GitHub Actions 工作流 `.github/workflows/docker.yml` 只在推送 `v*` 版本标签时构建一次，并推送 `linux/amd64` 与 `linux/arm64` 镜像到 GHCR：
 
-- `main` 分支：`latest`；
-- `v1.5.0` 标签：`latest` 与 `1.5.0`（每次发布只产生当前版本与 `latest` 两个标签）。
+- `v1.5.0` 标签：同一次构建同时产出 `latest` 与 `1.5.0` 两个镜像标签，不会重复构建。
 
 本地构建：
 
