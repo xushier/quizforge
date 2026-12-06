@@ -82,6 +82,7 @@ model QuestionBank {
   documents        KnowledgeDocument[]
   practiceAttempts PracticeAttempt[]
   exams            ExamBank[]
+  aiJobs           AiJob[]
 
   @@index([createdById])
 }
@@ -117,6 +118,7 @@ model Question {
   options     String       @default("[]") // JSON: [{ key, text }]
   answer      String       @default("") // JSON：single => "A"; multiple => ["A","B"]; judge => "true"; fill => ["答案"]; qa => "参考答案"
   analysis    String       @default("")
+  analysisSources String   @default("[]") // JSON: [{ documentId, title, position }]
   difficulty  Int          @default(1)
   tags        String       @default("[]") // JSON string[]
   status      String       @default("active") // active | disabled
@@ -373,4 +375,27 @@ model NotificationLog {
   createdAt   DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// AI 后台任务：题目提取、批量解析生成
+model AiJob {
+  id          String       @id @default(cuid())
+  bankId      String
+  bank        QuestionBank @relation(fields: [bankId], references: [id], onDelete: Cascade)
+  type        String // extract | analysis
+  status      String       @default("pending") // pending | running | succeeded | failed
+  scope       String       @default("") // analysis: missing | all
+  total       Int          @default(0)
+  processed   Int          @default(0)
+  succeeded   Int          @default(0)
+  skipped     Int          @default(0)
+  failed      Int          @default(0)
+  message     String       @default("")
+  result      String? // JSON
+  createdById String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([bankId, type, createdAt])
+  @@index([status])
 }

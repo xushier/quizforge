@@ -1,5 +1,5 @@
 export const APP_NAME = "QuizForge";
-export const APP_VERSION = "1.5.0";
+export const APP_VERSION = "1.6.0";
 export const APP_AUTHOR = "段松博";
 export const APP_REPO = "https://github.com/xushier/quizforge";
 export const APP_DESCRIPTION = "通用题库与考试系统";
@@ -222,6 +222,18 @@ export const MODE_LABELS: Record<string, string> = {
 };
 
 export const CHANGELOG = [
+  {
+    version: "1.6.0",
+    date: "2026-12-06",
+    changes: [
+      "AI 题目提取与解析改为后台任务：实时进度、失败计数，离开页面或刷新后自动恢复，不再受单次请求超时限制",
+      "知识库解析新增出处标注：记录文档名与段落位置，练习页展示「依据：《文档》第 N 段」并可溯源",
+      "大题库练习改为分页加载，每页 40 题，取消 500 题上限后仍可快速进入并边练边加载",
+      "系统设置新增数据备份与恢复：一键下载数据库快照与上传文件，上传备份包即可还原",
+      "SQLite 启用 WAL 日志模式与忙等待，降低并发读写锁冲突",
+      "CI 增加构建门禁与镜像冒烟测试，构建或启动失败时阻止镜像发布",
+    ],
+  },
   {
     version: "1.5.0",
     date: "2026-12-06",

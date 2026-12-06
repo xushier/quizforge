@@ -13,9 +13,18 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileDrop } from "@/components/ui/file-drop";
 import { Badge } from "@/components/ui/misc";
 
+const STORAGE_KEY = "qf-extract-job";
+
+interface JobState {
+  id: string;
+  fileName: string;
+}
+
 export function AIExtractForm({ bankId }: { bankId: string }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [progress, setProgress] = useState({ processed: 0, total: 0 });
   const [drafts, setDrafts] = useState<ImportDraft[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [fileName, setFileName] = useState("");
@@ -25,10 +34,81 @@ export function AIExtractForm({ bankId }: { bankId: string }) {
 
   useEffect(() => {
     if (!loading) return;
-    setElapsed(0);
     const timer = setInterval(() => setElapsed((prev) => prev + 1), 1000);
     return () => clearInterval(timer);
   }, [loading]);
+
+  // 刷新或重新进入页面后，继续轮询未完成的后台任务
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(`${STORAGE_KEY}:${bankId}`);
+      if (!saved) return;
+      const state = JSON.parse(saved) as JobState;
+      if (!state.id) return;
+      setFileName(state.fileName || "");
+      setJobId(state.id);
+      setLoading(true);
+    } catch {
+      // 忽略损坏的本地记录
+    }
+  }, [bankId]);
+
+  useEffect(() => {
+    if (!jobId) return;
+    let cancelled = false;
+    const poll = async () => {
+      while (!cancelled) {
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+        try {
+          const response = await fetch(`/api/admin/ai-jobs/${jobId}`);
+          const data = await response.json();
+          if (cancelled) return;
+          if (!response.ok) {
+            toast.error(data.error || "获取任务进度失败");
+            setLoading(false);
+            setJobId(null);
+            localStorage.removeItem(`${STORAGE_KEY}:${bankId}`);
+            return;
+          }
+          const job = data.job as {
+            status: string;
+            total: number;
+            processed: number;
+            message: string;
+          };
+          setProgress({ processed: job.processed, total: job.total });
+          if (job.status === "succeeded") {
+            const result = data.result as { drafts?: ImportDraft[]; warnings?: string[] } | null;
+            setDrafts(result?.drafts || []);
+            setWarnings(result?.warnings || []);
+            setLoading(false);
+            setJobId(null);
+            localStorage.removeItem(`${STORAGE_KEY}:${bankId}`);
+            toast.success(`AI 识别出 ${result?.drafts?.length || 0} 道题目`);
+            return;
+          }
+          if (job.status === "failed") {
+            setLoading(false);
+            setJobId(null);
+            localStorage.removeItem(`${STORAGE_KEY}:${bankId}`);
+            toast.error(job.message || "AI 提取失败");
+            return;
+          }
+        } catch (error) {
+          if (cancelled) return;
+          setLoading(false);
+          setJobId(null);
+          localStorage.removeItem(`${STORAGE_KEY}:${bankId}`);
+          toast.error(error instanceof Error ? error.message : "请求失败");
+          return;
+        }
+      }
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+    };
+  }, [jobId, bankId]);
 
   async function upload(file: File) {
     setLoading(true);
@@ -36,6 +116,8 @@ export function AIExtractForm({ bankId }: { bankId: string }) {
     setDrafts([]);
     setWarnings([]);
     setImported(null);
+    setElapsed(0);
+    setProgress({ processed: 0, total: 0 });
     const form = new FormData();
     form.append("file", file);
     try {
@@ -43,14 +125,15 @@ export function AIExtractForm({ bankId }: { bankId: string }) {
       const data = await response.json();
       if (!response.ok) {
         toast.error(data.error || "AI 提取失败");
+        setLoading(false);
         return;
       }
-      setDrafts(data.drafts || []);
-      setWarnings(data.warnings || []);
-      toast.success(`AI 识别出 ${data.drafts?.length || 0} 道题目`);
+      const state: JobState = { id: data.jobId, fileName: file.name };
+      localStorage.setItem(`${STORAGE_KEY}:${bankId}`, JSON.stringify(state));
+      setProgress({ processed: 0, total: data.total || 0 });
+      setJobId(data.jobId);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "请求失败");
-    } finally {
       setLoading(false);
     }
   }
@@ -92,9 +175,13 @@ export function AIExtractForm({ bankId }: { bankId: string }) {
             {loading ? (
               <>
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <p className="mt-3 text-sm font-medium">AI 正在分段并行提取题目，已用时 {elapsed} 秒…</p>
+                <p className="mt-3 text-sm font-medium">
+                  AI 正在后台提取题目
+                  {progress.total > 0 ? `，已处理 ${progress.processed}/${progress.total} 个分段` : ""}
+                  ，已用时 {elapsed} 秒…
+                </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  文档已按题目边界分段并行识别，请勿关闭页面
+                  任务在服务端运行，可以离开本页；返回后会自动恢复进度
                 </p>
               </>
             ) : (

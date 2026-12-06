@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Brain, FileText, Loader2, Trash2, Upload } from "lucide-react";
@@ -38,13 +38,85 @@ export function DocumentsPanel({
   const [scope, setScope] = useState<"missing" | "all">("missing");
   const [clearScope, setClearScope] = useState<"all" | "suspect" | null>(null);
   const [clearing, setClearing] = useState(false);
+  const [jobId, setJobId] = useState<string | null>(null);
   const [progress, setProgress] = useState<{
     processed: number;
-    updated: number;
+    succeeded: number;
     skipped: number;
-    remaining: number;
+    failed: number;
     total: number;
+    message: string;
   } | null>(null);
+
+  // 页面刷新后恢复后台解析任务
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(`qf-analysis-job:${bankId}`);
+      if (saved) {
+        setJobId(saved);
+        setGenerating(true);
+      }
+    } catch {
+      // 忽略损坏的本地记录
+    }
+  }, [bankId]);
+
+  useEffect(() => {
+    if (!jobId) return;
+    let cancelled = false;
+    const poll = async () => {
+      while (!cancelled) {
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+        try {
+          const response = await fetch(`/api/admin/ai-jobs/${jobId}`);
+          const data = await response.json();
+          if (cancelled) return;
+          if (!response.ok) {
+            toast.error(data.error || "获取任务进度失败");
+            break;
+          }
+          const job = data.job as {
+            status: string;
+            processed: number;
+            succeeded: number;
+            skipped: number;
+            failed: number;
+            total: number;
+            message: string;
+          };
+          setProgress({
+            processed: job.processed,
+            succeeded: job.succeeded,
+            skipped: job.skipped,
+            failed: job.failed,
+            total: job.total,
+            message: job.message,
+          });
+          if (job.status === "succeeded") {
+            toast.success(`解析任务完成：成功 ${job.succeeded}，跳过 ${job.skipped}，失败 ${job.failed}`);
+            break;
+          }
+          if (job.status === "failed") {
+            toast.error(job.message || "解析任务失败");
+            break;
+          }
+        } catch (error) {
+          if (cancelled) return;
+          toast.error(error instanceof Error ? error.message : "请求失败");
+          break;
+        }
+      }
+      if (cancelled) return;
+      localStorage.removeItem(`qf-analysis-job:${bankId}`);
+      setJobId(null);
+      setGenerating(false);
+      router.refresh();
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+    };
+  }, [jobId, bankId, router]);
 
   async function upload(file: File) {
     setUploading(true);
@@ -76,53 +148,25 @@ export function DocumentsPanel({
   async function generate() {
     setGenerating(true);
     setProgress(null);
-    let processed = 0;
-    let updatedTotal = 0;
-    let skippedTotal = 0;
-    let total = 0;
-    let remaining = 1;
-    const excludeIds: string[] = [];
-    try {
-      while (true) {
-        const result = await apiRequest<{
-          processed: number;
-          processedIds: string[];
-          updated: number;
-          skipped: number;
-          skippedIds: string[];
-          remaining: number;
-          total: number;
-          errors: string[];
-        }>(`/api/admin/banks/${bankId}/generate-analysis`, {
-          method: "POST",
-          body: JSON.stringify({ limit: 30, scope, excludeIds }),
-        });
-        if (!result.ok) {
-          toast.error(result.error);
-          break;
-        }
-        processed += result.data.processed;
-        updatedTotal += result.data.updated;
-        skippedTotal += result.data.skipped;
-        total = result.data.total;
-        remaining = result.data.remaining;
-        excludeIds.push(...result.data.processedIds);
-        setProgress({ processed, updated: updatedTotal, skipped: skippedTotal, remaining, total });
-        if (result.data.processed === 0) break;
-        if (result.data.updated === 0 && result.data.errors.length > 0) {
-          toast.warning(`AI 调用失败：${result.data.errors[0]}`);
-          break;
-        }
+    const result = await apiRequest<{ jobId: string | null; total: number; message?: string }>(
+      `/api/admin/banks/${bankId}/generate-analysis`,
+      {
+        method: "POST",
+        body: JSON.stringify({ scope }),
       }
-      if (remaining === 0) {
-        toast.success(`解析生成完成，共写入 ${updatedTotal} 条`);
-      } else if (updatedTotal > 0) {
-        toast.warning(`已生成 ${updatedTotal} 条解析，另有 ${remaining} 道题因知识库依据不足未生成`);
-      }
-    } finally {
+    );
+    if (!result.ok) {
       setGenerating(false);
-      router.refresh();
+      toast.error(result.error);
+      return;
     }
+    if (!result.data.jobId) {
+      setGenerating(false);
+      toast.success(result.data.message || "没有需要处理的题目");
+      return;
+    }
+    localStorage.setItem(`qf-analysis-job:${bankId}`, result.data.jobId);
+    setJobId(result.data.jobId);
   }
 
   async function clearAnalysis() {
@@ -185,7 +229,7 @@ export function DocumentsPanel({
           <CardTitle>知识文档（{documents.length}）</CardTitle>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={emptyAnalysisCount > 0 ? "warning" : "success"}>
-              {emptyAnalysisCount > 0 ? `${emptyAnalysisCount} 道题暂无解析` : "全部题目已有解析"}
+              {emptyAnalysisCount > 0 ? `${emptyAnalysisCount} 道题缺失或解析依据不足` : "全部题目已有解析"}
             </Badge>
             <select
               className="h-9 rounded-md border bg-background px-2 text-sm"
@@ -242,15 +286,14 @@ export function DocumentsPanel({
             <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
               <p>
                 已处理 {progress.processed}
-                {progress.total > 0 ? ` / 共 ${progress.total}` : ""} 道题，成功写入 {progress.updated} 条解析，跳过{" "}
-                {progress.skipped} 道，剩余 {progress.remaining} 道待处理。
+                {progress.total > 0 ? ` / 共 ${progress.total}` : ""} 道题，成功写入 {progress.succeeded} 条，跳过{" "}
+                {progress.skipped} 道，失败 {progress.failed} 道。
               </p>
-              {generating ? (
-                <p className="mt-1 text-xs text-muted-foreground">正在继续生成，请保持页面打开…</p>
-              ) : (
-                progress.remaining > 0 && (
-                  <p className="mt-1 text-xs text-muted-foreground">已停止，可再次点击生成继续处理剩余题目。</p>
-                )
+              {progress.message && <p className="mt-1 text-xs text-muted-foreground">{progress.message}</p>}
+              {generating && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  任务在服务端后台运行，可以离开本页；返回后会自动恢复进度。
+                </p>
               )}
             </div>
           )}

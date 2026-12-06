@@ -304,10 +304,20 @@ export function QuestionView({
             <span className="whitespace-pre-wrap">{formatAnswerValue(type, displayCorrectAnswer, answerOptions)}</span>
           </p>
           {question.analysis ? (
-            <p className="whitespace-pre-wrap text-muted-foreground">
-              <span className="font-medium text-foreground">解析：</span>
-              {question.analysis}
-            </p>
+            <div className="space-y-1">
+              <p className="whitespace-pre-wrap text-muted-foreground">
+                <span className="font-medium text-foreground">解析：</span>
+                {question.analysis}
+              </p>
+              {question.analysisSources && question.analysisSources.length > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  依据：
+                  {question.analysisSources
+                    .map((source) => `《${source.title}》第 ${source.position} 段`)
+                    .join("；")}
+                </p>
+              )}
+            </div>
           ) : (
             <p className="text-muted-foreground">暂无解析</p>
           )}

@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requirePageAdmin } from "@/lib/page";
 import { getSettings } from "@/lib/settings";
+import { analysisScopeWhere } from "@/lib/ai-jobs";
 import { PageHeader } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { DocumentsPanel } from "./documents-panel";
@@ -23,7 +24,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ id: 
       include: { _count: { select: { chunks: true } } },
       orderBy: { createdAt: "desc" },
     }),
-    prisma.question.count({ where: { bankId: id, status: "active", analysis: "" } }),
+    prisma.question.count({ where: analysisScopeWhere(id, "missing") }),
     getSettings(),
   ]);
 

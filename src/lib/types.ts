@@ -5,6 +5,12 @@ export interface Option {
   text: string;
 }
 
+export interface AnalysisSource {
+  documentId: string;
+  title: string;
+  position: number;
+}
+
 export interface PracticeConfig {
   mode: "recite" | "practice" | "mock";
   bankIds: string[];
@@ -53,6 +59,7 @@ export interface QuestionDTO {
   content: string;
   options: Option[];
   analysis?: string;
+  analysisSources?: AnalysisSource[];
   answer?: unknown;
   difficulty: number;
   tags: string[];

@@ -1,5 +1,5 @@
 import type { AIConfig } from "./settings";
-import type { ImportDraft } from "./types";
+import type { AnalysisSource, ImportDraft } from "./types";
 import { normalizeAIDraft } from "./import-parse";
 import { splitQuestionBlocks } from "./file-text";
 import { questionFingerprint } from "./fingerprint";
@@ -232,7 +232,8 @@ export interface AIExtractInput {
 /** 调用 AI 从文本/图片提取题目，返回标准化草稿。 */
 export async function extractQuestionsWithAI(
   config: AIConfig,
-  input: AIExtractInput
+  input: AIExtractInput,
+  options?: { onProgress?: (done: number, total: number) => void | Promise<void> }
 ): Promise<{ drafts: ImportDraft[]; warnings: string[] }> {
   const drafts: ImportDraft[] = [];
   const warnings: string[] = [];
@@ -249,6 +250,7 @@ export async function extractQuestionsWithAI(
       { model }
     );
     collectQuestions(response, drafts, warnings);
+    await options?.onProgress?.(1, 1);
     return { drafts, warnings };
   }
 
@@ -264,6 +266,7 @@ export async function extractQuestionsWithAI(
   const collected: Array<{ drafts: ImportDraft[]; warnings: string[] }> = new Array(chunks.length);
   let cursor = 0;
   let successCount = 0;
+  let completed = 0;
   let firstError: unknown = null;
 
   async function worker() {
@@ -291,6 +294,12 @@ export async function extractQuestionsWithAI(
             }`,
           ],
         };
+      }
+      completed++;
+      try {
+        await options?.onProgress?.(completed, chunks.length);
+      } catch {
+        // 进度上报失败不影响提取
       }
     }
   }
@@ -362,8 +371,9 @@ function collectQuestions(response: string, drafts: ImportDraft[], warnings: str
 export async function generateAnalysisWithAI(
   config: AIConfig,
   question: { type: string; content: string; options: unknown },
-  context: string
-): Promise<string> {
+  context: string,
+  sources: AnalysisSource[] = []
+): Promise<{ analysis: string; sources: AnalysisSource[] }> {
   const typeLabels: Record<string, string> = {
     single: "单选题",
     multiple: "多选题",
@@ -382,18 +392,37 @@ ${optionText ? `【选项】\n${optionText}\n` : ""}
 【参考资料】
 ${context || "（无相关资料）"}`;
 
-  const response = await callAI(config, config.analysisPrompt, [{ type: "text", text: prompt }], {
+  const citationPrompt = `${config.analysisPrompt}
+
+引用要求：
+1. 参考资料以 [资料 N] 标注；请仅在资料足以支撑答案时撰写解析。
+2. 只输出 JSON：{"analysis":"解析内容","sources":[用到的资料编号]}。
+3. 资料不足时输出 {"analysis":"","sources":[]}；不要写“找不到”“资料不足”等过程说明。`;
+
+  const response = await callAI(config, citationPrompt, [{ type: "text", text: prompt }], {
     maxTokens: 1024,
   });
   const parsed = extractJsonFromText(response);
   if (parsed && typeof parsed === "object") {
-    const analysis = (parsed as Record<string, unknown>).analysis;
-    const text = typeof analysis === "string" ? analysis.trim() : "";
-    return isUnsupportedAnalysis(text) ? "" : text;
+    const obj = parsed as Record<string, unknown>;
+    const analysis = typeof obj.analysis === "string" ? obj.analysis.trim() : "";
+    if (!analysis || isUnsupportedAnalysis(analysis)) return { analysis: "", sources: [] };
+    const picked: AnalysisSource[] = [];
+    if (Array.isArray(obj.sources)) {
+      const seen = new Set<number>();
+      for (const item of obj.sources) {
+        const index = Number(item);
+        if (!Number.isInteger(index) || index < 1 || index > sources.length || seen.has(index)) continue;
+        seen.add(index);
+        picked.push(sources[index - 1]);
+      }
+    }
+    return { analysis, sources: picked.length > 0 ? picked : sources };
   }
   const fallback = response.replace(/```(?:json)?/gi, "").replace(/```/g, "").trim();
-  if (fallback.startsWith("{")) return "";
-  return isUnsupportedAnalysis(fallback) ? "" : fallback;
+  if (fallback.startsWith("{")) return { analysis: "", sources: [] };
+  if (isUnsupportedAnalysis(fallback)) return { analysis: "", sources: [] };
+  return { analysis: fallback, sources };
 }
 
 /** 视为“依据不足/可疑”的解析关键词，用于过滤与重新生成 */
@@ -421,18 +450,27 @@ export function isUnsupportedAnalysis(text: string): boolean {
   return patterns.some((pattern) => pattern.test(compact));
 }
 
+export interface KnowledgeChunkInput {
+  content: string;
+  documentId?: string;
+  documentName?: string;
+  position?: number;
+}
+
 export interface RelevantChunks {
   context: string;
   /** 最佳分块命中的两字词组数量 */
   score: number;
   /** 最佳命中数占题干词组总数的比例 */
   ratio: number;
+  /** 实际提供给 AI 的资料出处 */
+  sources: AnalysisSource[];
 }
 
 /** 依据题干关键词从知识库分块中挑选最相关的若干片段。 */
 export function selectRelevantChunks(
   questionText: string,
-  chunks: Array<{ content: string }>,
+  chunks: KnowledgeChunkInput[],
   limit = 3,
   maxLength = 6000
 ): RelevantChunks {
@@ -452,19 +490,31 @@ export function selectRelevantChunks(
   scored.sort((a, b) => b.score - a.score);
 
   const selected = scored.slice(0, Math.max(1, limit)).sort((a, b) => a.index - b.index);
+  const sources: AnalysisSource[] = [];
   let total = "";
   for (const item of selected) {
     if (total.length + item.chunk.content.length > maxLength) {
       total += item.chunk.content.slice(0, Math.max(0, maxLength - total.length));
       break;
     }
-    total += `${total ? "\n---\n" : ""}${item.chunk.content}`;
+    const label = item.chunk.documentId
+      ? `[资料 ${sources.length + 1}]《${item.chunk.documentName || "知识文档"}》第 ${(item.chunk.position || 0) + 1} 段`
+      : `[资料 ${sources.length + 1}]`;
+    total += `${total ? "\n---\n" : ""}${label}\n${item.chunk.content}`;
+    if (item.chunk.documentId) {
+      sources.push({
+        documentId: item.chunk.documentId,
+        title: item.chunk.documentName || "知识文档",
+        position: (item.chunk.position || 0) + 1,
+      });
+    }
   }
   const score = scored[0]?.score ?? 0;
   return {
     context: total,
     score,
     ratio: targetGrams.size > 0 ? score / targetGrams.size : 0,
+    sources,
   };
 }
 

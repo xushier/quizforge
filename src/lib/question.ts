@@ -1,6 +1,6 @@
 import type { Question } from "@prisma/client";
 import { TYPE_LABELS, type QuestionType } from "./constants";
-import type { GradeDetail, Option, QaScoreConfig, QuestionDTO } from "./types";
+import type { AnalysisSource, GradeDetail, Option, QaScoreConfig, QuestionDTO } from "./types";
 import { textSimilarity } from "./similarity";
 import { normalizeTextForCompare, safeJson, shuffleWithSeed } from "./utils";
 
@@ -263,7 +263,10 @@ export function buildGradeDetail(
 }
 
 export function toQuestionDTO(
-  question: Pick<Question, "id" | "bankId" | "type" | "content" | "options" | "analysis" | "answer" | "difficulty" | "tags">,
+  question: Pick<
+    Question,
+    "id" | "bankId" | "type" | "content" | "options" | "analysis" | "analysisSources" | "answer" | "difficulty" | "tags"
+  >,
   options?: {
     reveal?: boolean;
     favorite?: boolean;
@@ -282,6 +285,7 @@ export function toQuestionDTO(
     content: question.content,
     options: parseOptions(question.options),
     analysis: reveal ? question.analysis : undefined,
+    analysisSources: reveal ? safeJson<AnalysisSource[]>(question.analysisSources, []) : undefined,
     answer: reveal ? parseStoredAnswer(question.type, question.answer) : undefined,
     difficulty: question.difficulty,
     tags: safeJson<string[]>(question.tags, []),

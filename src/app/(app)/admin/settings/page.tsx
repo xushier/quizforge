@@ -1,6 +1,7 @@
 import { requirePageAdmin } from "@/lib/page";
 import { getSettings, DEFAULT_EXTRACT_PROMPT, DEFAULT_ANALYSIS_PROMPT } from "@/lib/settings";
 import { PageHeader } from "@/components/ui/misc";
+import { BackupPanel } from "@/components/backup-panel";
 import { SettingsForm } from "./settings-form";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ export default async function AdminSettingsPage() {
           analysisPrompt: DEFAULT_ANALYSIS_PROMPT,
         }}
       />
+      <BackupPanel />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, CheckCircle2, Flag, Sparkles, Star } from "lucide-react";
-import type { QuestionDTO } from "@/lib/types";
+import type { AnalysisSource, QuestionDTO } from "@/lib/types";
 import { isQuestionAnswered } from "@/lib/question";
 import { apiRequest, toggleFavorite } from "@/lib/client";
 import { QuestionView } from "@/components/question-view";
@@ -32,7 +32,9 @@ export function PracticeRunner({
   attemptId,
   mode,
   bankName,
-  questions,
+  questions: initialQuestions,
+  totalQuestions,
+  pageSize,
   initialAnswers,
   aiAnalysisEnabled,
 }: {
@@ -40,10 +42,16 @@ export function PracticeRunner({
   mode: "recite" | "practice";
   bankName: string;
   questions: QuestionDTO[];
+  totalQuestions: number;
+  pageSize: number;
   initialAnswers: Record<string, unknown>;
   aiAnalysisEnabled: boolean;
 }) {
   const router = useRouter();
+  const [questions, setQuestions] = useState<QuestionDTO[]>(initialQuestions);
+  const questionsRef = useRef(initialQuestions);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
   const [answers, setAnswers] = useState<Record<string, unknown>>(initialAnswers);
   const [current, setCurrent] = useState(0);
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
@@ -55,6 +63,7 @@ export function PracticeRunner({
   const [submitting, setSubmitting] = useState(false);
   const [autoAdvance, setAutoAdvance] = useState(true);
   const [aiAnalyses, setAiAnalyses] = useState<Record<string, string>>({});
+  const [aiSources, setAiSources] = useState<Record<string, AnalysisSource[]>>({});
   const [aiLoadingId, setAiLoadingId] = useState<string | null>(null);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -69,6 +78,10 @@ export function PracticeRunner({
     []
   );
 
+  useEffect(() => {
+    questionsRef.current = questions;
+  }, [questions]);
+
   function clearAdvanceTimer() {
     if (advanceTimer.current) {
       clearTimeout(advanceTimer.current);
@@ -82,9 +95,50 @@ export function PracticeRunner({
     if (!value) clearAdvanceTimer();
   }
 
+  async function loadMore(): Promise<number> {
+    if (loadingMoreRef.current || questionsRef.current.length >= totalQuestions) {
+      return questionsRef.current.length;
+    }
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    const offset = questionsRef.current.length;
+    const result = await apiRequest<{ questions: QuestionDTO[]; total: number }>(
+      `/api/practice/attempts/${attemptId}/questions?offset=${offset}&limit=${pageSize}`,
+      { method: "GET" }
+    );
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+    if (!result.ok) {
+      toast.error(result.error);
+      return questionsRef.current.length;
+    }
+    const existing = new Set(questionsRef.current.map((question) => question.id));
+    const fresh = result.data.questions.filter((question) => !existing.has(question.id));
+    if (fresh.length === 0) return questionsRef.current.length;
+    const next = [...questionsRef.current, ...fresh];
+    questionsRef.current = next;
+    setQuestions(next);
+    setFavorites((prev) => ({
+      ...prev,
+      ...Object.fromEntries(fresh.map((question) => [question.id, !!question.favorite])),
+    }));
+    return next.length;
+  }
+
   function goTo(index: number) {
     clearAdvanceTimer();
-    setCurrent(Math.max(0, Math.min(questions.length - 1, index)));
+    setCurrent(Math.max(0, Math.min(totalQuestions - 1, index)));
+  }
+
+  async function advanceNext() {
+    const next = current + 1;
+    if (next >= totalQuestions) return;
+    if (next < questionsRef.current.length) {
+      setCurrent(next);
+      return;
+    }
+    const loaded = await loadMore();
+    if (next < loaded) setCurrent(next);
   }
 
   const answeredCount = useMemo(
@@ -105,7 +159,7 @@ export function PracticeRunner({
   async function loadAnalysis(questionId: string) {
     if (aiLoadingId) return;
     setAiLoadingId(questionId);
-    const result = await apiRequest<{ analysis: string; cached: boolean; reason?: string }>(
+    const result = await apiRequest<{ analysis: string; sources?: AnalysisSource[]; cached: boolean; reason?: string }>(
       `/api/questions/${questionId}/analysis`,
       { method: "POST" }
     );
@@ -119,6 +173,7 @@ export function PracticeRunner({
       return;
     }
     setAiAnalyses((prev) => ({ ...prev, [questionId]: result.data.analysis }));
+    setAiSources((prev) => ({ ...prev, [questionId]: result.data.sources || [] }));
   }
 
   async function check(question: QuestionDTO) {
@@ -168,12 +223,12 @@ export function PracticeRunner({
     if (target.type === "single" || target.type === "judge") {
       advanceTimer.current = setTimeout(() => {
         advanceTimer.current = null;
-        setCurrent((prev) => Math.min(questions.length - 1, prev + 1));
+        void advanceNext();
       }, 250);
     } else if (target.type === "multiple") {
       advanceTimer.current = setTimeout(() => {
         advanceTimer.current = null;
-        setCurrent((prev) => Math.min(questions.length - 1, prev + 1));
+        void advanceNext();
       }, MULTIPLE_ADVANCE_DELAY);
     }
   }
@@ -183,7 +238,7 @@ export function PracticeRunner({
       <div>
         <PageHeader
           title={`背题模式 · ${bankName}`}
-          description={`共 ${questions.length} 道题目，答案与解析已直接展示`}
+          description={`共 ${totalQuestions} 道题目，答案与解析已直接展示`}
           actions={
             <Button onClick={() => void submit()} disabled={submitting}>
               {submitting ? "提交中…" : "完成背题"}
@@ -196,7 +251,7 @@ export function PracticeRunner({
               key={question.id}
               question={{ ...question, favorite: favorites[question.id] }}
               index={index}
-              total={questions.length}
+              total={totalQuestions}
               value={answers[question.id]}
               disabled
               reveal
@@ -206,9 +261,15 @@ export function PracticeRunner({
           ))}
         </div>
         <div className="mt-6 flex justify-center">
-          <Button size="lg" onClick={() => void submit()} disabled={submitting}>
-            {submitting ? "提交中…" : "完成背题"}
-          </Button>
+          {questions.length < totalQuestions ? (
+            <Button variant="outline" onClick={() => void loadMore()} disabled={loadingMore}>
+              {loadingMore ? "加载中…" : `加载更多（已显示 ${questions.length}/${totalQuestions}）`}
+            </Button>
+          ) : (
+            <Button size="lg" onClick={() => void submit()} disabled={submitting}>
+              {submitting ? "提交中…" : "完成背题"}
+            </Button>
+          )}
         </div>
         <ReportDialog questionId={reportId} open={!!reportId} onOpenChange={(open) => !open && setReportId(null)} />
       </div>
@@ -222,7 +283,7 @@ export function PracticeRunner({
     <div>
       <PageHeader
         title={`普通练习 · ${bankName}`}
-        description={`共 ${questions.length} 道题，已作答 ${answeredCount} 道`}
+        description={`共 ${totalQuestions} 道题，已加载 ${questions.length} 道，已作答 ${answeredCount} 道`}
         actions={
           <label className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm">
             <Switch checked={autoAdvance} onCheckedChange={toggleAutoAdvance} />
@@ -231,7 +292,7 @@ export function PracticeRunner({
         }
       />
       <div className="mb-4">
-        <Progress value={((current + 1) / questions.length) * 100} />
+        <Progress value={((current + 1) / totalQuestions) * 100} />
       </div>
 
       {question && (
@@ -240,9 +301,10 @@ export function PracticeRunner({
             ...question,
             favorite: favorites[question.id],
             analysis: aiAnalyses[question.id] ?? question.analysis,
+            analysisSources: aiAnalyses[question.id] ? aiSources[question.id] : question.analysisSources,
           }}
           index={current}
-          total={questions.length}
+          total={totalQuestions}
           value={answers[question.id]}
           onChange={(value) => updateAnswer(question.id, value)}
           reveal={!!revealed[question.id]}
@@ -265,6 +327,14 @@ export function PracticeRunner({
                   <Sparkles className="h-4 w-4 text-primary" /> AI 解析
                 </p>
                 <p className="whitespace-pre-wrap text-muted-foreground">{aiAnalyses[question.id]}</p>
+                {aiSources[question.id]?.length > 0 && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    依据：
+                    {aiSources[question.id]
+                      .map((source) => `《${source.title}》第 ${source.position} 段`)
+                      .join("；")}
+                  </p>
+                )}
               </div>
             )
           ) : (
@@ -312,9 +382,9 @@ export function PracticeRunner({
               <CheckCircle2 /> 检查答案
             </Button>
           )}
-          {current < questions.length - 1 ? (
-            <Button onClick={() => goTo(current + 1)}>
-              下一题 <ArrowRight />
+          {current < totalQuestions - 1 ? (
+            <Button onClick={() => void advanceNext()} disabled={loadingMore}>
+              {loadingMore ? "加载中…" : "下一题"} <ArrowRight />
             </Button>
           ) : (
             <Button onClick={() => void submit()} disabled={submitting}>
