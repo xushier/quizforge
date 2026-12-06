@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
-import { requirePageAdmin } from "@/lib/page";
+import { requirePageStaff } from "@/lib/page";
+import { canManageBank } from "@/lib/access";
 import { PageHeader } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { ImportForm } from "./import-form";
@@ -10,10 +11,10 @@ import { ImportForm } from "./import-form";
 export const dynamic = "force-dynamic";
 
 export default async function ImportPage({ params }: { params: Promise<{ id: string }> }) {
-  await requirePageAdmin();
+  const user = await requirePageStaff();
   const { id } = await params;
   const bank = await prisma.questionBank.findUnique({ where: { id } });
-  if (!bank) notFound();
+  if (!bank || !(await canManageBank(user, id))) notFound();
 
   return (
     <div>

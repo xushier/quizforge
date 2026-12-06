@@ -5,11 +5,13 @@ import {
   UNSUPPORTED_ANALYSIS_KEYWORDS,
   extractQuestionsWithAI,
   generateAnalysisWithAI,
+  generateQuestionsWithAI,
   isContextRelevant,
   selectRelevantChunks,
   type AIExtractInput,
 } from "./ai";
-import { parseOptions } from "./question";
+import { parseOptions, validateQuestionInput } from "./question";
+import { questionFingerprint } from "./fingerprint";
 
 const globalJobs = globalThis as unknown as { qfAiJobs?: Set<string> };
 const runningJobs = globalJobs.qfAiJobs ?? new Set<string>();
@@ -79,8 +81,7 @@ export function startExtractJob(jobId: string, config: AIConfig, input: AIExtrac
   });
 }
 
-/** 后台批量生成解析，逐批更新进度。 */
-export function startAnalysisJob(
+/** 后台批量生成解析，逐批更新进度。 */export function startAnalysisJob(
   jobId: string,
   bankId: string,
   scope: "missing" | "all",
@@ -191,6 +192,149 @@ export function startAnalysisJob(
       data: {
         status: "succeeded",
         processed,
+        succeeded,
+        skipped,
+        failed,
+        message,
+      },
+    });
+  });
+}
+
+function sampleKnowledgeContext(
+  chunks: Array<{ content: string }>,
+  maxLength = 12000
+): string {
+  const step = Math.max(1, Math.ceil(chunks.length / 12));
+  let context = "";
+  for (let index = 0; index < chunks.length && context.length < maxLength; index += step) {
+    context += `[资料 ${index + 1}] ${chunks[index].content}\n\n`;
+  }
+  return context.slice(0, maxLength);
+}
+
+/** 后台基于知识库生成题目，校验、去重后直接写入题库。 */
+export function startGenerateJob(
+  jobId: string,
+  bankId: string,
+  config: AIConfig,
+  options: { count: number; types: string[]; difficulty: number; topic: string }
+) {
+  void runJob(jobId, async () => {
+    const chunks = await prisma.knowledgeChunk.findMany({
+      where: { document: { bankId } },
+      select: { content: true, position: true, documentId: true, document: { select: { name: true } } },
+      take: 8000,
+    });
+    if (chunks.length === 0) throw new Error("该题库还没有知识文档，请先上传知识库资料");
+
+    const knowledge = chunks.map((chunk) => ({
+      content: chunk.content,
+      documentId: chunk.documentId,
+      documentName: chunk.document.name,
+      position: chunk.position,
+    }));
+    const topic = options.topic.trim();
+    let context = "";
+    if (topic) {
+      context = selectRelevantChunks(topic, knowledge, 12, 12000).context;
+    }
+    if (!context.trim()) {
+      context = sampleKnowledgeContext(chunks);
+    }
+
+    const existing = await prisma.question.findMany({
+      where: { bankId },
+      select: { fingerprint: true },
+    });
+    const fingerprints = new Set(existing.map((item) => item.fingerprint).filter(Boolean));
+
+    const count = Math.max(1, Math.min(50, options.count));
+    let processed = 0;
+    let succeeded = 0;
+    let skipped = 0;
+    let failed = 0;
+    let consecutiveFailures = 0;
+    let lastError = "";
+    let iterations = 0;
+
+    while (processed < count && iterations < 20) {
+      iterations++;
+      if (consecutiveFailures >= 2) break;
+      const batchSize = Math.min(5, count - processed);
+      try {
+        const { drafts } = await generateQuestionsWithAI(config, context, {
+          count: batchSize,
+          types: options.types,
+          difficulty: options.difficulty,
+          topic,
+        });
+        if (drafts.length === 0) {
+          failed += batchSize;
+          processed += batchSize;
+          consecutiveFailures++;
+          lastError = "AI 未返回有效题目";
+          continue;
+        }
+        consecutiveFailures = 0;
+        for (const draft of drafts) {
+          const validated = validateQuestionInput(draft.type, draft.content, draft.options, draft.answer);
+          if (validated.error) {
+            skipped++;
+            processed++;
+            continue;
+          }
+          const fingerprint = questionFingerprint(
+            validated.type!,
+            validated.content!,
+            validated.options!
+          );
+          if (fingerprints.has(fingerprint)) {
+            skipped++;
+            processed++;
+            continue;
+          }
+          await prisma.question.create({
+            data: {
+              bankId,
+              type: validated.type!,
+              content: validated.content!.slice(0, 4000),
+              options: JSON.stringify(validated.options),
+              answer: validated.answer!,
+              analysis: draft.analysis.slice(0, 4000),
+              difficulty: Math.max(1, Math.min(3, options.difficulty || draft.difficulty || 1)),
+              tags: JSON.stringify(
+                [...new Set([...(draft.tags || []), "AI生成"])].slice(0, 10)
+              ),
+              fingerprint,
+            },
+          });
+          fingerprints.add(fingerprint);
+          succeeded++;
+          processed++;
+        }
+      } catch (error) {
+        failed += batchSize;
+        processed += batchSize;
+        consecutiveFailures++;
+        lastError = errorMessage(error);
+      }
+      await prisma.aiJob.update({
+        where: { id: jobId },
+        data: { processed, succeeded, skipped, failed },
+      });
+    }
+
+    const message = `生成 ${succeeded} 道，跳过 ${skipped} 道（重复或格式无效），失败 ${failed} 道${
+      lastError ? `；${lastError}` : ""
+    }`;
+    if (succeeded === 0) throw new Error(message);
+    await prisma.aiJob.update({
+      where: { id: jobId },
+      data: {
+        status: "succeeded",
+        processed: count,
+        total: count,
         succeeded,
         skipped,
         failed,

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookMarked, FileText, Sparkles, Upload, Users } from "lucide-react";
+import { BookMarked, Download, FileText, ShieldCheck, Sparkles, Upload, Users } from "lucide-react";
 import { prisma } from "@/lib/db";
-import { requirePageAdmin } from "@/lib/page";
+import { requirePageStaff } from "@/lib/page";
+import { canManageBank } from "@/lib/access";
 import { TYPE_LABELS, type QuestionType } from "@/lib/constants";
 import { safeJson } from "@/lib/utils";
 import { Badge, PageHeader } from "@/components/ui/misc";
@@ -28,7 +29,7 @@ export default async function AdminBankDetailPage({
     difficulty?: string;
   }>;
 }) {
-  await requirePageAdmin();
+  const user = await requirePageStaff();
   const { id } = await params;
   const query = await searchParams;
 
@@ -38,7 +39,7 @@ export default async function AdminBankDetailPage({
       _count: { select: { documents: true, groupGrants: true, userGrants: true } },
     },
   });
-  if (!bank) notFound();
+  if (!bank || !(await canManageBank(user, id))) notFound();
 
   const page = Math.max(1, Number(query.page) || 1);
   const type = query.type || "";
@@ -106,8 +107,13 @@ export default async function AdminBankDetailPage({
               </Link>
             </Button>
             <Button variant="outline" asChild>
+              <Link href={`/admin/banks/${bank.id}/quality`}>
+                <ShieldCheck /> 题目质检
+              </Link>
+            </Button>
+            <Button variant="outline" asChild>
               <Link href={`/admin/banks/${bank.id}/ai`}>
-                <Sparkles /> AI 提取
+                <Sparkles /> AI 工具
               </Link>
             </Button>
             <Button variant="outline" asChild>
@@ -116,10 +122,17 @@ export default async function AdminBankDetailPage({
               </Link>
             </Button>
             <Button variant="outline" asChild>
-              <Link href={`/admin/banks/${bank.id}/access`}>
-                <Users /> 授权
-              </Link>
+              <a href={`/api/admin/banks/${bank.id}/export`}>
+                <Download /> 导出
+              </a>
             </Button>
+            {user.role === "admin" && (
+              <Button variant="outline" asChild>
+                <Link href={`/admin/banks/${bank.id}/access`}>
+                  <Users /> 授权
+                </Link>
+              </Button>
+            )}
             <BankSettingsButton bankId={bank.id} name={bank.name} description={bank.description} />
           </div>
         }

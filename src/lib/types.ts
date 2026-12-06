@@ -22,6 +22,9 @@ export interface PracticeConfig {
   allowEarlySubmit?: boolean;
   antiCheat?: boolean;
   optionOrders?: Record<string, string[]>;
+  /** 组卷来源：错题专项练习 / 每日一练 */
+  source?: "wrong" | "daily";
+  dailyDate?: string;
 }
 
 export interface ExamSection {

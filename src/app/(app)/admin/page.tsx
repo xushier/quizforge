@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   ArrowRight,
   BookOpenCheck,
@@ -11,7 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { prisma } from "@/lib/db";
-import { requirePageAdmin } from "@/lib/page";
+import { requirePageStaff } from "@/lib/page";
 import { formatDateTime } from "@/lib/utils";
 import { Badge, PageHeader, StatCard } from "@/components/ui/misc";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,7 +20,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 export const dynamic = "force-dynamic";
 
 export default async function AdminHomePage() {
-  await requirePageAdmin();
+  const user = await requirePageStaff();
+  if (user.role === "bank_admin") redirect("/admin/banks");
 
   const [
     userCount,

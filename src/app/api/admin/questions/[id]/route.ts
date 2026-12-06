@@ -1,15 +1,18 @@
 import { prisma } from "@/lib/db";
-import { fail, ok, readJson, requireApiAdmin } from "@/lib/api";
+import { fail, ok, readJson, requireApiStaff } from "@/lib/api";
+import { canManageBank } from "@/lib/access";
 import { syncDerivedDescendants } from "@/lib/derive";
 import { questionFingerprint } from "@/lib/fingerprint";
 import { validateQuestionInput } from "@/lib/question";
+import { writeAudit } from "@/lib/audit";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const auth = await requireApiAdmin();
+  const auth = await requireApiStaff();
   if (auth.response) return auth.response;
   const { id } = await params;
   const existing = await prisma.question.findUnique({ where: { id } });
   if (!existing) return fail("题目不存在", 404);
+  if (!(await canManageBank(auth.user, existing.bankId))) return fail("没有该题库的管理权限", 403);
 
   const body = await readJson<{
     type?: string;
@@ -53,16 +56,33 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   });
 
   await syncDerivedDescendants(id);
+  await writeAudit({
+    user: auth.user,
+    action: "question.update",
+    targetType: "question",
+    targetId: id,
+    detail: `修改题目（题库 ${existing.bankId}）`,
+    request,
+  });
 
   return ok({ question: updated });
 }
 
-export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const auth = await requireApiAdmin();
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await requireApiStaff();
   if (auth.response) return auth.response;
   const { id } = await params;
   const existing = await prisma.question.findUnique({ where: { id } });
   if (!existing) return fail("题目不存在", 404);
+  if (!(await canManageBank(auth.user, existing.bankId))) return fail("没有该题库的管理权限", 403);
   await prisma.question.delete({ where: { id } });
+  await writeAudit({
+    user: auth.user,
+    action: "question.delete",
+    targetType: "question",
+    targetId: id,
+    detail: `删除题目（题库 ${existing.bankId}）`,
+    request,
+  });
   return ok({ ok: true });
 }

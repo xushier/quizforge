@@ -79,3 +79,24 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
 export function isAdmin(user: SessionUser | null | undefined) {
   return user?.role === "admin";
 }
+
+export const ROLE_LABELS: Record<string, string> = {
+  admin: "超级管理员",
+  bank_admin: "题库管理员",
+  user: "普通用户",
+};
+
+/** 超级管理员：拥有全部权限。 */
+export function isSuperAdmin(user: SessionUser | null | undefined) {
+  return user?.role === "admin";
+}
+
+/** 题库管理员：仅能管理被授权的题库。 */
+export function isBankAdmin(user: SessionUser | null | undefined) {
+  return user?.role === "bank_admin";
+}
+
+/** 后台工作人员：超级管理员或题库管理员。 */
+export function isStaff(user: SessionUser | null | undefined) {
+  return isSuperAdmin(user) || isBankAdmin(user);
+}

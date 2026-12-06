@@ -3,6 +3,7 @@ import { fail, ok, readJson, requireApiAdmin } from "@/lib/api";
 import { pickQuestionsForSections } from "@/lib/exam";
 import { createInAppNotifications, dispatchEvent, resolveNotificationText } from "@/lib/notify";
 import { safeJson } from "@/lib/utils";
+import { writeAudit } from "@/lib/audit";
 import { QUESTION_TYPES, TYPE_LABELS, type QuestionType } from "@/lib/constants";
 import type { ExamSection } from "@/lib/types";
 
@@ -165,6 +166,14 @@ export async function POST(request: Request) {
   void dispatchEvent("exam_created", notification.title, notification.content, {
     userIds: participantIds,
     link: `/exams/${exam.id}`,
+  });
+  await writeAudit({
+    user: auth.user,
+    action: "exam.create",
+    targetType: "exam",
+    targetId: exam.id,
+    detail: `创建考试 ${title}，${items.length} 道题，${participantIds.length} 名考生`,
+    request,
   });
 
   return ok({

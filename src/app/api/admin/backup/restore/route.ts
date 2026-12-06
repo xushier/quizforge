@@ -6,6 +6,7 @@ import { Readable } from "stream";
 import { pipeline } from "stream/promises";
 import { fail, ok, requireApiAdmin } from "@/lib/api";
 import { restoreBackupArchive } from "@/lib/backup";
+import { writeAudit } from "@/lib/audit";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -29,6 +30,14 @@ export async function POST(request: Request) {
       createWriteStream(archivePath)
     );
     const result = await restoreBackupArchive(archivePath);
+    await writeAudit({
+      user: auth.user,
+      action: "backup.restore",
+      targetType: "backup",
+      targetId: "",
+      detail: `恢复数据备份，上传文件 ${result.uploads} 个`,
+      request,
+    });
     return ok({ restored: true, uploads: result.uploads });
   } catch (error) {
     return fail(error instanceof Error ? error.message : "恢复失败", 500);

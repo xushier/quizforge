@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/db";
-import { fail, ok, readJson, requireApiAdmin } from "@/lib/api";
+import { fail, ok, readJson, requireApiStaff } from "@/lib/api";
+import { canManageBank } from "@/lib/access";
+import { writeAudit } from "@/lib/audit";
 import { parseImportFile } from "@/lib/import-parse";
 import { questionFingerprint } from "@/lib/fingerprint";
 import { answersEqual, serializeAnswer, validateQuestionInput } from "@/lib/question";
@@ -9,11 +11,12 @@ import { normalizeOptions } from "@/lib/question";
 const MAX_SIZE = 30 * 1024 * 1024;
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const auth = await requireApiAdmin();
+  const auth = await requireApiStaff();
   if (auth.response) return auth.response;
   const { id } = await params;
   const bank = await prisma.questionBank.findUnique({ where: { id } });
   if (!bank) return fail("题库不存在", 404);
+  if (!(await canManageBank(auth.user, id))) return fail("没有该题库的管理权限", 403);
 
   const form = await request.formData();
   const file = form.get("file");
@@ -71,11 +74,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 }
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const auth = await requireApiAdmin();
+  const auth = await requireApiStaff();
   if (auth.response) return auth.response;
   const { id } = await params;
   const bank = await prisma.questionBank.findUnique({ where: { id } });
   if (!bank) return fail("题库不存在", 404);
+  if (!(await canManageBank(auth.user, id))) return fail("没有该题库的管理权限", 403);
 
   const body = await readJson<{
     drafts?: ImportDraft[];
@@ -170,6 +174,15 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       errors.push(`第 ${draft.row ?? index + 1} 行导入失败：${error instanceof Error ? error.message : "未知错误"}`);
     }
   }
+
+  await writeAudit({
+    user: auth.user,
+    action: "bank.import",
+    targetType: "bank",
+    targetId: id,
+    detail: `导入题目：新增 ${created}，覆盖 ${updated}，合并 ${merged}，无效 ${invalid}`,
+    request,
+  });
 
   return ok({ created, updated, merged, keptOld, invalid, errors });
 }

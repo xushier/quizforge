@@ -1,14 +1,16 @@
 import { prisma } from "@/lib/db";
-import { fail, ok, readJson, requireApiAdmin } from "@/lib/api";
+import { fail, ok, readJson, requireApiStaff } from "@/lib/api";
+import { canManageBank } from "@/lib/access";
 import { questionFingerprint } from "@/lib/fingerprint";
 import { validateQuestionInput } from "@/lib/question";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const auth = await requireApiAdmin();
+  const auth = await requireApiStaff();
   if (auth.response) return auth.response;
   const { id } = await params;
   const bank = await prisma.questionBank.findUnique({ where: { id } });
   if (!bank) return fail("题库不存在", 404);
+  if (!(await canManageBank(auth.user, id))) return fail("没有该题库的管理权限", 403);
 
   const body = await readJson<{
     type?: string;

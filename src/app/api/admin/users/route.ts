@@ -1,6 +1,9 @@
 import { prisma } from "@/lib/db";
 import { fail, ok, readJson, requireApiAdmin } from "@/lib/api";
 import { hashPassword } from "@/lib/auth";
+import { writeAudit } from "@/lib/audit";
+
+const ROLES = new Set(["admin", "bank_admin", "user"]);
 
 export async function GET(request: Request) {
   const auth = await requireApiAdmin();
@@ -53,7 +56,7 @@ export async function POST(request: Request) {
   const username = (body.username || "").trim();
   const password = body.password || "";
   const displayName = (body.displayName || "").trim() || username;
-  const role = body.role === "admin" ? "admin" : "user";
+  const role = body.role && ROLES.has(body.role) ? body.role : "user";
 
   if (!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)) {
     return fail("用户名需为 3-32 位字母、数字、下划线、点或短横线");
@@ -72,6 +75,14 @@ export async function POST(request: Request) {
       role,
       groupId: body.groupId || null,
     },
+  });
+  await writeAudit({
+    user: auth.user,
+    action: "user.create",
+    targetType: "user",
+    targetId: user.id,
+    detail: `创建用户 ${username}（${role}）`,
+    request,
   });
 
   return ok({ id: user.id });

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { fail, ok, readJson, requireApiAdmin } from "@/lib/api";
 import { safeJson } from "@/lib/utils";
+import { writeAudit } from "@/lib/audit";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireApiAdmin();
@@ -49,10 +50,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   if (Object.keys(data).length === 0) return fail("没有可更新的内容");
   await prisma.exam.update({ where: { id }, data });
+  await writeAudit({
+    user: auth.user,
+    action: "exam.update",
+    targetType: "exam",
+    targetId: id,
+    detail: `修改考试 ${exam.title}`,
+    request,
+  });
   return ok({ ok: true });
 }
 
-export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireApiAdmin();
   if (auth.response) return auth.response;
   const { id } = await params;
@@ -60,5 +69,13 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   const exam = await prisma.exam.findUnique({ where: { id } });
   if (!exam) return fail("考试不存在", 404);
   await prisma.exam.delete({ where: { id } });
+  await writeAudit({
+    user: auth.user,
+    action: "exam.delete",
+    targetType: "exam",
+    targetId: id,
+    detail: `删除考试 ${exam.title}`,
+    request,
+  });
   return ok({ ok: true });
 }

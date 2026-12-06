@@ -1,15 +1,18 @@
 import { prisma } from "@/lib/db";
-import { fail, ok, readJson, requireApiAdmin } from "@/lib/api";
+import { fail, ok, readJson, requireApiStaff } from "@/lib/api";
+import { canManageBank } from "@/lib/access";
+import { writeAudit } from "@/lib/audit";
 import { getAIConfig } from "@/lib/settings";
 import { analysisScopeWhere, startAnalysisJob } from "@/lib/ai-jobs";
 
 /** 创建后台解析任务，前端通过 /api/admin/ai-jobs/[id] 轮询进度。 */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const auth = await requireApiAdmin();
+  const auth = await requireApiStaff();
   if (auth.response) return auth.response;
   const { id } = await params;
   const bank = await prisma.questionBank.findUnique({ where: { id } });
   if (!bank) return fail("题库不存在", 404);
+  if (!(await canManageBank(auth.user, id))) return fail("没有该题库的管理权限", 403);
 
   const config = await getAIConfig();
   if (!config) return fail("请先在系统设置中配置 AI 接口");
@@ -46,5 +49,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     },
   });
   startAnalysisJob(job.id, id, scope, config);
+  await writeAudit({
+    user: auth.user,
+    action: "bank.generate_analysis",
+    targetType: "bank",
+    targetId: id,
+    detail: `AI 生成解析（${scope === "all" ? "全部" : "缺失"}）共 ${total} 道`,
+    request,
+  });
   return ok({ jobId: job.id, total });
 }

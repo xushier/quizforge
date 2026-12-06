@@ -426,6 +426,45 @@ ${context || "（无相关资料）"}`;
 }
 
 /** 视为“依据不足/可疑”的解析关键词，用于过滤与重新生成 */
+/** 基于知识库资料生成新题（返回结构化草稿，由调用方校验去重后入库）。 */
+export async function generateQuestionsWithAI(
+  config: AIConfig,
+  context: string,
+  options: { count: number; types: string[]; difficulty: number; topic?: string }
+): Promise<{ drafts: ImportDraft[]; warnings: string[] }> {
+  const typeLabels: Record<string, string> = {
+    single: "单选题",
+    multiple: "多选题",
+    judge: "判断题",
+    fill: "填空题",
+    qa: "问答题",
+  };
+  const typeText =
+    options.types.length > 0
+      ? options.types.map((type) => typeLabels[type] || type).join("、")
+      : "单选题、多选题、判断题、填空题";
+  const topic = (options.topic || "").trim();
+  const prompt = `【参考资料】
+${context}
+
+请仅依据以上资料命题，共 ${options.count} 道，题型范围：${typeText}；难度：${options.difficulty}（1 易、2 中、3 难）。
+${topic ? `命题主题：${topic}。\n` : ""}要求：
+1. 题干表述完整、无歧义，不得与资料内容冲突，不得编造资料之外的事实。
+2. 单选题提供 4 个选项，answer 为单个选项字母，如 "A"；多选题提供 4 个选项，answer 为字母数组，如 ["A","C"]。
+3. 判断题 options 为空数组，answer 为 "true" 或 "false"。
+4. 填空题 options 为空数组，题干用 ____ 表示空位，answer 为答案数组，如 ["答案1","答案2"]。
+5. 每道题提供简洁解析 analysis；不要输出与题目无关的内容。
+6. 严格只输出 JSON：{"questions":[{"type":"single","content":"题干","options":[{"key":"A","text":"选项"}],"answer":"A","analysis":"解析","difficulty":1,"tags":["标签"]}]}`;
+
+  const response = await callAI(config, config.extractPrompt, [{ type: "text", text: prompt }], {
+    maxTokens: 4096,
+  });
+  const drafts: ImportDraft[] = [];
+  const warnings: string[] = [];
+  collectQuestions(response, drafts, warnings);
+  return { drafts: drafts.slice(0, options.count), warnings };
+}
+
 export const UNSUPPORTED_ANALYSIS_KEYWORDS = [
   "未包含",
   "无法依据",

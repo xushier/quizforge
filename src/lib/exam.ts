@@ -133,11 +133,17 @@ export function gradeQuestionSet(
   };
 }
 
+const REVIEW_INTERVALS = [1, 3, 7];
+
+/** 记录错题与掌握度：答错清零重来，连续答对达到阈值后标记为已掌握。 */
 export async function recordWrongQuestions(
   userId: string,
   details: Array<{ questionId: string; type: string; correct: boolean; userAnswer: unknown }>,
   mode: "practice" | "mock" | "exam"
 ) {
+  const settings = await getSettings();
+  const masteryStreak = Math.max(1, Number(settings["practice.masteryStreak"]) || 3);
+  const now = new Date();
   const wrongItems = details.filter(
     (detail) => !detail.correct && isQuestionAnswered(detail.type, detail.userAnswer)
   );
@@ -151,7 +157,11 @@ export async function recordWrongQuestions(
         data: {
           wrongCount: { increment: 1 },
           mode,
-          lastWrongAt: new Date(),
+          streak: 0,
+          masteredAt: null,
+          lastWrongAt: now,
+          lastPracticedAt: now,
+          nextReviewAt: new Date(now.getTime() + REVIEW_INTERVALS[0] * 24 * 60 * 60 * 1000),
         },
       });
     } else {
@@ -161,9 +171,47 @@ export async function recordWrongQuestions(
           questionId: detail.questionId,
           mode,
           wrongCount: 1,
+          streak: 0,
+          lastPracticedAt: now,
+          nextReviewAt: new Date(now.getTime() + REVIEW_INTERVALS[0] * 24 * 60 * 60 * 1000),
         },
       });
     }
   }
+
+  // 答对已有错题记录的题目时推进掌握进度；未收录过的答对题目不创建记录
+  const correctItems = details.filter(
+    (detail) => detail.correct && isQuestionAnswered(detail.type, detail.userAnswer)
+  );
+  for (const detail of correctItems) {
+    const existing = await prisma.wrongQuestion.findUnique({
+      where: { userId_questionId: { userId, questionId: detail.questionId } },
+    });
+    if (!existing) continue;
+    if (existing.masteredAt) {
+      await prisma.wrongQuestion.update({
+        where: { id: existing.id },
+        data: { lastPracticedAt: now },
+      });
+      continue;
+    }
+    const streak = existing.streak + 1;
+    const mastered = streak >= masteryStreak;
+    await prisma.wrongQuestion.update({
+      where: { id: existing.id },
+      data: {
+        streak,
+        masteredAt: mastered ? now : null,
+        lastPracticedAt: now,
+        nextReviewAt: mastered
+          ? null
+          : new Date(
+              now.getTime() +
+                REVIEW_INTERVALS[Math.min(streak, REVIEW_INTERVALS.length) - 1] * 24 * 60 * 60 * 1000
+            ),
+      },
+    });
+  }
+
   return wrongItems.length;
 }

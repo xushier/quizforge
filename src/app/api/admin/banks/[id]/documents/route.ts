@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
-import { fail, ok, requireApiAdmin } from "@/lib/api";
+import { fail, ok, requireApiStaff } from "@/lib/api";
+import { canManageBank } from "@/lib/access";
 import { extractTextFromFile, splitText } from "@/lib/file-text";
 import { saveUpload } from "@/lib/storage";
 import { getAIConfig } from "@/lib/settings";
@@ -10,11 +11,12 @@ export const maxDuration = 300;
 const MAX_SIZE = 30 * 1024 * 1024;
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const auth = await requireApiAdmin();
+  const auth = await requireApiStaff();
   if (auth.response) return auth.response;
   const { id } = await params;
   const bank = await prisma.questionBank.findUnique({ where: { id } });
   if (!bank) return fail("题库不存在", 404);
+  if (!(await canManageBank(auth.user, id))) return fail("没有该题库的管理权限", 403);
 
   const form = await request.formData();
   const file = form.get("file");

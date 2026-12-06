@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Flame, Search, Trash2 } from "lucide-react";
+import { CheckCircle2, Flame, Play, Search, Trash2 } from "lucide-react";
 import { MODE_LABELS, TYPE_LABELS, type QuestionType } from "@/lib/constants";
 import { formatAnswerValue } from "@/components/question-view";
 import { parseOptions, parseStoredAnswer } from "@/lib/question";
@@ -18,6 +18,9 @@ export interface WrongItem {
   id: string;
   mode: string;
   wrongCount: number;
+  streak: number;
+  masteredAt: string | null;
+  nextReviewAt: string | null;
   firstWrongAt: string;
   lastWrongAt: string;
   questionId: string;
@@ -30,23 +33,29 @@ export interface WrongItem {
   analysis: string;
 }
 
-export function WrongBookList({ items }: { items: WrongItem[] }) {
+export function WrongBookList({ items, masteryStreak }: { items: WrongItem[]; masteryStreak: number }) {
   const router = useRouter();
   const [mode, setMode] = useState("");
   const [keyword, setKeyword] = useState("");
+  const [showMastered, setShowMastered] = useState(false);
   const [selected, setSelected] = useState<WrongItem | null>(null);
   const [clearOpen, setClearOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [starting, setStarting] = useState(false);
 
   const filtered = useMemo(
     () =>
       items.filter(
         (item) =>
+          (showMastered || !item.masteredAt) &&
           (!mode || item.mode === mode) &&
           (!keyword.trim() || item.content.includes(keyword.trim()) || item.bankName.includes(keyword.trim()))
       ),
-    [items, mode, keyword]
+    [items, mode, keyword, showMastered]
   );
+
+  const masteredCount = items.filter((item) => item.masteredAt).length;
+  const practiceCount = filtered.filter((item) => !item.masteredAt).length;
 
   async function remove(ids: string[], all = false) {
     setLoading(true);
@@ -63,6 +72,24 @@ export function WrongBookList({ items }: { items: WrongItem[] }) {
     setSelected(null);
     setClearOpen(false);
     router.refresh();
+  }
+
+  async function startPractice() {
+    if (practiceCount === 0) {
+      toast.error("当前筛选下没有待练习的错题");
+      return;
+    }
+    setStarting(true);
+    const result = await apiRequest<{ attemptId: string; count: number }>("/api/wrong-book/practice", {
+      method: "POST",
+      body: JSON.stringify({ ids: filtered.filter((item) => !item.masteredAt).map((item) => item.id) }),
+    });
+    setStarting(false);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    router.push(`/practice/session/${result.data.attemptId}`);
   }
 
   function openDetail(item: WrongItem) {
@@ -90,8 +117,17 @@ export function WrongBookList({ items }: { items: WrongItem[] }) {
           <option value="mock">模拟考试</option>
           <option value="exam">正式考试</option>
         </Select>
+        <Button
+          variant={showMastered ? "default" : "outline"}
+          onClick={() => setShowMastered((value) => !value)}
+        >
+          <CheckCircle2 /> 已掌握 {masteredCount}
+        </Button>
+        <Button onClick={() => void startPractice()} disabled={starting || practiceCount === 0}>
+          <Play /> 开始错题练习{practiceCount > 0 ? ` (${practiceCount})` : ""}
+        </Button>
         <Button variant="outline" onClick={() => setClearOpen(true)} disabled={items.length === 0 || loading}>
-          <Trash2 /> 清空错题本
+          <Trash2 /> 清空
         </Button>
       </div>
 
@@ -99,7 +135,13 @@ export function WrongBookList({ items }: { items: WrongItem[] }) {
         <EmptyState
           icon={<Flame />}
           title={items.length === 0 ? "错题本是空的" : "没有匹配的错题"}
-          description={items.length === 0 ? "练习和考试中答错的题目会自动收录到这里" : "试试调整筛选条件"}
+          description={
+            items.length === 0
+              ? "练习和考试中答错的题目会自动收录到这里"
+              : showMastered
+                ? "试试调整筛选条件"
+                : "当前错题均已掌握，可点击「已掌握」查看或不定期复习"
+          }
         />
       ) : (
         <div className="space-y-3">
@@ -115,6 +157,15 @@ export function WrongBookList({ items }: { items: WrongItem[] }) {
                 <Badge variant="secondary">{item.bankName}</Badge>
                 <Badge variant="soft">{MODE_LABELS[item.mode] || item.mode}</Badge>
                 <Badge variant="destructive">答错 {item.wrongCount} 次</Badge>
+                {item.masteredAt ? (
+                  <Badge variant="success">
+                    <CheckCircle2 className="h-3 w-3" /> 已掌握
+                  </Badge>
+                ) : (
+                  <Badge variant="outline">
+                    连续答对 {item.streak}/{masteryStreak}
+                  </Badge>
+                )}
                 {item.wrongCount >= 3 && item.mode !== "mock" && (
                   <Badge variant="warning">
                     <Flame className="h-3 w-3" /> 高频错题
@@ -142,6 +193,13 @@ export function WrongBookList({ items }: { items: WrongItem[] }) {
                 <Badge variant="secondary">{selected.bankName}</Badge>
                 <Badge variant="soft">{MODE_LABELS[selected.mode] || selected.mode}</Badge>
                 <Badge variant="destructive">答错 {selected.wrongCount} 次</Badge>
+                {selected.masteredAt ? (
+                  <Badge variant="success">已掌握</Badge>
+                ) : (
+                  <Badge variant="outline">
+                    连续答对 {selected.streak}/{masteryStreak}
+                  </Badge>
+                )}
                 {selected.wrongCount >= 3 && selected.mode !== "mock" && <Badge variant="warning">高频错题</Badge>}
               </div>
               <div className="whitespace-pre-wrap text-sm font-medium leading-7">{selected.content}</div>

@@ -34,6 +34,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   "practice.defaultCount": "30",
   "practice.defaultShuffleOptions": "true",
   "practice.aiAnalysis": "false",
+  "practice.masteryStreak": "3",
   "practice.qaExcellentThreshold": "85",
   "practice.qaGoodThreshold": "60",
   "practice.qaFairThreshold": "40",

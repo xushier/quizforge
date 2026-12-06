@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { fail, ok, readJson, requireApiAdmin } from "@/lib/api";
 import { hashPassword } from "@/lib/auth";
+import { writeAudit } from "@/lib/audit";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireApiAdmin();
@@ -26,7 +27,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     data.displayName = displayName;
   }
   if (typeof body.email === "string") data.email = body.email.trim() || null;
-  if (body.role === "admin" || body.role === "user") {
+  if (body.role === "admin" || body.role === "bank_admin" || body.role === "user") {
     if (user.id === auth.user.id && body.role !== "admin") {
       return fail("不能取消自己的管理员权限");
     }
@@ -48,10 +49,22 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (data.status === "disabled" || data.passwordHash) {
     await prisma.session.deleteMany({ where: { userId: id } });
   }
+  await writeAudit({
+    user: auth.user,
+    action: data.passwordHash ? "user.reset_password" : "user.update",
+    targetType: "user",
+    targetId: id,
+    detail: data.passwordHash
+      ? `重置用户 ${user.username} 的密码`
+      : `修改用户 ${user.username}${data.role ? `，角色 ${String(data.role)}` : ""}${
+          data.status ? `，状态 ${String(data.status)}` : ""
+        }`,
+    request,
+  });
   return ok({ ok: true });
 }
 
-export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireApiAdmin();
   if (auth.response) return auth.response;
   const { id } = await params;
@@ -61,5 +74,13 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   if (!user) return fail("用户不存在", 404);
 
   await prisma.user.delete({ where: { id } });
+  await writeAudit({
+    user: auth.user,
+    action: "user.delete",
+    targetType: "user",
+    targetId: id,
+    detail: `删除用户 ${user.username}`,
+    request,
+  });
   return ok({ ok: true });
 }

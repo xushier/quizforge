@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/db";
-import { fail, ok, requireApiAdmin } from "@/lib/api";
+import { fail, ok, requireApiStaff } from "@/lib/api";
+import { canManageBank } from "@/lib/access";
+import { writeAudit } from "@/lib/audit";
 import { getAIConfig } from "@/lib/settings";
 import { extractTextFromFile, splitQuestionBlocks } from "@/lib/file-text";
 import { startExtractJob } from "@/lib/ai-jobs";
@@ -8,11 +10,12 @@ const MAX_SIZE = 30 * 1024 * 1024;
 
 /** 上传文件后立即创建后台提取任务，前端轮询任务进度并在完成后预览草稿。 */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const auth = await requireApiAdmin();
+  const auth = await requireApiStaff();
   if (auth.response) return auth.response;
   const { id } = await params;
   const bank = await prisma.questionBank.findUnique({ where: { id } });
   if (!bank) return fail("题库不存在", 404);
+  if (!(await canManageBank(auth.user, id))) return fail("没有该题库的管理权限", 403);
 
   const config = await getAIConfig();
   if (!config) return fail("请先在系统设置中配置 AI 接口");
@@ -58,5 +61,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     },
     total
   );
+  await writeAudit({
+    user: auth.user,
+    action: "bank.ai_extract",
+    targetType: "bank",
+    targetId: id,
+    detail: `AI 提取文件 ${file.name}`,
+    request,
+  });
   return ok({ jobId: job.id, total });
 }

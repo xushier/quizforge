@@ -311,6 +311,20 @@ export function SettingsForm({
                   onChange={(event) => update("practice.defaultCount", event.target.value)}
                 />
               </div>
+              <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5">
+                <div>
+                  <p className="text-sm font-medium">错题掌握阈值</p>
+                  <p className="text-xs text-muted-foreground">连续答对达到该次数后自动标记为已掌握</p>
+                </div>
+                <Input
+                  type="number"
+                  min={1}
+                  max={10}
+                  className="w-24"
+                  value={values["practice.masteryStreak"] || "3"}
+                  onChange={(event) => update("practice.masteryStreak", event.target.value)}
+                />
+              </div>
               <div className="flex items-center justify-between rounded-lg border px-3 py-2.5">
                 <div>
                   <p className="text-sm font-medium">选择题选项默认乱序</p>
@@ -463,6 +477,7 @@ export function SettingsForm({
                     "practice.defaultCount",
                     "practice.defaultShuffleOptions",
                     "practice.aiAnalysis",
+                    "practice.masteryStreak",
                     "practice.qaExcellentThreshold",
                     "practice.qaGoodThreshold",
                     "practice.qaFairThreshold",

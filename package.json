@@ -1,6 +1,6 @@
 {
   "name": "quizforge",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "description": "QuizForge - 通用题库与考试系统",
   "scripts": {
@@ -31,6 +31,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "exceljs": "^4.4.0",
+    "jszip": "^3.10.1",
     "lucide-react": "^0.469.0",
     "mammoth": "^1.9.0",
     "next": "^15.1.0",

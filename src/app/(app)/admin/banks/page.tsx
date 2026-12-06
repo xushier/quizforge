@@ -1,18 +1,20 @@
 import Link from "next/link";
 import { ChevronRight, FolderOpen, Plus } from "lucide-react";
 import { prisma } from "@/lib/db";
-import { requirePageAdmin } from "@/lib/page";
+import { requirePageStaff } from "@/lib/page";
 import { formatDateTime } from "@/lib/utils";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CreateBankButton } from "./create-bank-button";
+import { ImportBankArchiveButton } from "./import-bank-archive";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminBanksPage() {
-  await requirePageAdmin();
+  const user = await requirePageStaff();
   const banks = await prisma.questionBank.findMany({
+    where: user.role === "admin" ? {} : { userGrants: { some: { userId: user.id } } },
     include: {
       _count: { select: { questions: true, groupGrants: true, userGrants: true, documents: true } },
     },
@@ -24,7 +26,12 @@ export default async function AdminBanksPage() {
       <PageHeader
         title="题库管理"
         description="创建题库、录入题目、AI 提取、知识库解析与授权管理"
-        actions={<CreateBankButton />}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <ImportBankArchiveButton />
+            <CreateBankButton />
+          </div>
+        }
       />
 
       {banks.length === 0 ? (

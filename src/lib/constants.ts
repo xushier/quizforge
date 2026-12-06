@@ -1,5 +1,5 @@
 export const APP_NAME = "QuizForge";
-export const APP_VERSION = "1.7.0";
+export const APP_VERSION = "1.8.0";
 export const APP_AUTHOR = "段松博";
 export const APP_REPO = "https://github.com/xushier/quizforge";
 export const APP_DESCRIPTION = "通用题库与考试系统";
@@ -222,6 +222,19 @@ export const MODE_LABELS: Record<string, string> = {
 };
 
 export const CHANGELOG = [
+  {
+    version: "1.8.0",
+    date: "2026-12-07",
+    changes: [
+      "错题本新增掌握度与专项练习：连续答对 N 次自动标记为已掌握并移出默认范围，答错重新计数；可按当前筛选结果一键组卷",
+      "新增学情分析：题目正确率排行、试题区分度（前 27% 与后 27%）、用户与分组薄弱题型、练习与考试成绩趋势",
+      "新增 AI 出题与题目质检：基于知识库资料生成新题并自动校验、去重后入库；质检可发现重复题目、答案冲突、解析缺失与选项异常",
+      "正式考试新增本机答案暂存与断线续考，自动保存状态实时可见；记录切屏、退出全屏、断网等行为，管理员可查看每位考生的切屏次数",
+      "新增每日一练与连续打卡：按学习计划每天推送固定题量，优先复习到期错题，完成后自动累计连续天数",
+      "新增题库管理员角色与审计日志：题库可单独授权给题库管理员；导入、批量删除、清空解析、用户与设置变更等敏感操作全程留痕",
+      "新增题库导出与导入：题库信息、题目与知识文档打包为 ZIP，可在其他实例恢复为新题库",
+    ],
+  },
   {
     version: "1.7.0",
     date: "2026-12-06",

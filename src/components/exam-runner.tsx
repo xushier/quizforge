@@ -66,13 +66,18 @@ export function ExamRunner({
   const [remaining, setRemaining] = useState(() => Math.max(0, Math.round((endTime - Date.now()) / 1000)));
   const [submitting, setSubmitting] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  const [switchCount, setSwitchCount] = useState(0);
   const [reportId, setReportId] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenSupported, setFullscreenSupported] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
   const submittedRef = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSwitchRef = useRef(0);
   const shortcutRef = useRef<(event: KeyboardEvent) => void>(() => {});
+  const storageKey = `quizforge.exam.${examId}.answers`;
 
   const answeredCount = useMemo(
     () => questions.filter((question) => isQuestionAnswered(question.type, answers[question.id])).length,
@@ -95,12 +100,100 @@ export function ExamRunner({
         return;
       }
       toast.success(auto ? "考试时间到，已自动交卷" : "交卷成功");
+      try {
+        window.localStorage.removeItem(storageKey);
+      } catch {
+        // 忽略本地存储清理失败
+      }
       if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
       router.push(`/exams/${examId}/result`);
       router.refresh();
     },
-    [answers, examId, router]
+    [answers, examId, router, storageKey]
   );
+
+  // 断线/刷新续考：把本机暂存但服务端缺失的答案合并回来
+  useEffect(() => {
+    let local: Record<string, unknown> | null = null;
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      local = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+    } catch {
+      local = null;
+    }
+    if (!local) return;
+    const missing: Record<string, unknown> = {};
+    for (const question of questions) {
+      const remote = initialAnswers[question.id];
+      if (!isQuestionAnswered(question.type, remote) && isQuestionAnswered(question.type, local[question.id])) {
+        missing[question.id] = local[question.id];
+      }
+    }
+    if (Object.keys(missing).length === 0) return;
+    const merged = { ...initialAnswers, ...missing };
+    setAnswers(merged);
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(merged));
+    } catch {
+      // 本地存储不可用时不影响答题
+    }
+    void apiRequest(`/api/exams/${examId}/answer`, {
+      method: "PATCH",
+      body: JSON.stringify({ answers: missing }),
+    });
+  }, [examId, initialAnswers, questions, storageKey]);
+
+  // 考试行为记录：切屏、离开页面、退出全屏、断网
+  useEffect(() => {
+    const report = (type: string, detail = "") => {
+      if (submittedRef.current) return;
+      void apiRequest(`/api/exams/${examId}/events`, {
+        method: "POST",
+        body: JSON.stringify({ type, detail }),
+      });
+    };
+    const countSwitch = () => {
+      if (submittedRef.current) return;
+      const now = Date.now();
+      if (now - lastSwitchRef.current < 1500) return;
+      lastSwitchRef.current = now;
+      setSwitchCount((value) => value + 1);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        report("hidden");
+        countSwitch();
+      } else {
+        report("visible");
+      }
+    };
+    const onBlur = () => {
+      if (document.visibilityState === "visible") {
+        report("blur");
+        countSwitch();
+      }
+    };
+    const onFullscreen = () => {
+      if (!document.fullscreenElement) {
+        report("fullscreen_exit");
+        countSwitch();
+      }
+    };
+    const onOffline = () => report("offline");
+    const onOnline = () => report("online");
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("blur", onBlur);
+    document.addEventListener("fullscreenchange", onFullscreen);
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("blur", onBlur);
+      document.removeEventListener("fullscreenchange", onFullscreen);
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [examId]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -137,12 +230,28 @@ export function ExamRunner({
   }, []);
 
   function updateAnswer(questionId: string, value: unknown) {
-    setAnswers((prev) => ({ ...prev, [questionId]: value }));
+    setAnswers((prev) => {
+      const next = { ...prev, [questionId]: value };
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        // 本地存储不可用时不影响答题
+      }
+      return next;
+    });
     if (saveTimer.current) clearTimeout(saveTimer.current);
+    setSaveState("saving");
     saveTimer.current = setTimeout(() => {
       void apiRequest(`/api/exams/${examId}/answer`, {
         method: "PATCH",
         body: JSON.stringify({ answers: { [questionId]: value } }),
+      }).then((result) => {
+        if (result.ok) {
+          setSaveState("saved");
+          setLastSavedAt(Date.now());
+        } else {
+          setSaveState("error");
+        }
       });
     }, 700);
   }
@@ -238,6 +347,21 @@ export function ExamRunner({
           <div className="text-sm text-muted-foreground">
             已答 {answeredCount}/{questions.length}
           </div>
+          {saveState !== "idle" && (
+            <span
+              className={cn(
+                "hidden text-xs sm:inline",
+                saveState === "error" ? "text-destructive" : "text-muted-foreground"
+              )}
+            >
+              {saveState === "saving"
+                ? "保存中…"
+                : saveState === "saved"
+                  ? `已自动保存 ${new Date(lastSavedAt || Date.now()).toLocaleTimeString("zh-CN", { hour12: false })}`
+                  : "保存失败，请检查网络"}
+            </span>
+          )}
+          {switchCount > 0 && <Badge variant="warning">切屏 {switchCount} 次</Badge>}
           <span className="hidden text-xs text-muted-foreground xl:inline">1-4 选项 · Enter 下一题</span>
           <div className="ml-auto flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => setCardOpen((value) => !value)} className="lg:hidden">

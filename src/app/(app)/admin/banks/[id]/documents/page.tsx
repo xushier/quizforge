@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
-import { requirePageAdmin } from "@/lib/page";
+import { requirePageStaff } from "@/lib/page";
+import { canManageBank } from "@/lib/access";
 import { getSettings } from "@/lib/settings";
 import { analysisScopeWhere } from "@/lib/ai-jobs";
 import { PageHeader } from "@/components/ui/misc";
@@ -13,10 +14,10 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 export default async function DocumentsPage({ params }: { params: Promise<{ id: string }> }) {
-  await requirePageAdmin();
+  const user = await requirePageStaff();
   const { id } = await params;
   const bank = await prisma.questionBank.findUnique({ where: { id } });
-  if (!bank) notFound();
+  if (!bank || !(await canManageBank(user, id))) notFound();
 
   const [documents, emptyAnalysisCount, settings] = await Promise.all([
     prisma.knowledgeDocument.findMany({

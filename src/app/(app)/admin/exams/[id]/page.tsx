@@ -43,6 +43,13 @@ export default async function AdminExamDetailPage({
   });
   if (!exam) notFound();
 
+  const switchRows = await prisma.examEvent.groupBy({
+    by: ["userId"],
+    where: { examId: id, type: { in: ["hidden", "blur", "fullscreen_exit"] } },
+    _count: { _all: true },
+  });
+  const switchMap = new Map(switchRows.map((row) => [row.userId, row._count._all]));
+
   const config = safeJson<ExamConfig>(exam.config, {
     sections: [],
     duration: 60,
@@ -146,13 +153,14 @@ export default async function AdminExamDetailPage({
                     </th>
                   ))}
                   <th className="px-4 py-3 text-left">用时</th>
+                  <th className="px-4 py-3 text-left">切屏</th>
                   <th className="px-4 py-3 text-left">交卷时间</th>
                 </tr>
               </thead>
               <tbody>
                 {sorted.length === 0 ? (
                   <tr>
-                    <td colSpan={6 + config.sections.length} className="px-4 py-12 text-center text-muted-foreground">
+                    <td colSpan={8 + config.sections.length} className="px-4 py-12 text-center text-muted-foreground">
                       暂无考生
                     </td>
                   </tr>
@@ -198,6 +206,16 @@ export default async function AdminExamDetailPage({
                         ))}
                         <td className="px-4 py-3 text-xs text-muted-foreground">
                           {usedSeconds !== null ? `${Math.floor(usedSeconds / 60)} 分 ${usedSeconds % 60} 秒` : "-"}
+                        </td>
+                        <td className="px-4 py-3 text-xs">
+                          {(() => {
+                            const count = switchMap.get(participant.userId) || 0;
+                            return count > 0 ? (
+                              <Badge variant="warning">{count} 次</Badge>
+                            ) : (
+                              <span className="text-muted-foreground">0</span>
+                            );
+                          })()}
                         </td>
                         <td className="px-4 py-3 text-xs text-muted-foreground">
                           {participant.submittedAt ? formatDateTime(participant.submittedAt) : "-"}

@@ -40,6 +40,9 @@ model User {
   pushSubscriptions PushSubscription[]
   createdExams      Exam[]
   createdNotices    SystemNotice[]
+  examEvents        ExamEvent[]
+  studyPlan         StudyPlan?
+  dailyCheckins     DailyCheckin[]
 
   @@index([groupId])
 }
@@ -188,11 +191,17 @@ model WrongQuestion {
   question     Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
   mode         String   @default("practice") // practice | mock | exam
   wrongCount   Int      @default(1)
+  // 掌握度：连续答对 streak 次后标记为已掌握；答错则清零重新计数
+  streak         Int       @default(0)
+  masteredAt     DateTime?
+  lastPracticedAt DateTime?
+  nextReviewAt   DateTime?
   firstWrongAt DateTime @default(now())
   lastWrongAt  DateTime @default(now())
 
   @@unique([userId, questionId])
   @@index([userId, lastWrongAt])
+  @@index([userId, nextReviewAt])
 }
 
 model QuestionReport {
@@ -251,8 +260,24 @@ model Exam {
   participants ExamParticipant[]
   banks        ExamBank[]
   groupGrants  ExamGroupGrant[]
+  events       ExamEvent[]
 
   @@index([startAt])
+}
+
+// 正式考试行为事件：切屏、离开页面、断线等，用于考试可靠性追踪
+model ExamEvent {
+  id        String   @id @default(cuid())
+  examId    String
+  userId    String
+  exam      Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String // blur | hidden | visible | fullscreen_exit | offline | online
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([examId, userId])
+  @@index([examId, createdAt])
 }
 
 model ExamBank {
@@ -400,4 +425,48 @@ model AiJob {
 
   @@index([bankId, type, createdAt])
   @@index([status])
+}
+
+// 每日一练学习计划（每名用户一份）
+model StudyPlan {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bankIds   String   @default("[]") // JSON string[]
+  types     String   @default("[]") // JSON string[]
+  count     Int      @default(10)
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model DailyCheckin {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date           String // YYYY-MM-DD（Asia/Shanghai）
+  attemptId      String?
+  questionCount  Int      @default(0)
+  answeredCount  Int      @default(0)
+  correctCount   Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  @@unique([userId, date])
+  @@index([userId, date])
+}
+
+// 敏感操作审计日志；不建立用户外键，用户删除后日志仍保留
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  username   String   @default("")
+  action     String
+  targetType String   @default("")
+  targetId   String   @default("")
+  detail     String   @default("")
+  ip         String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
 }

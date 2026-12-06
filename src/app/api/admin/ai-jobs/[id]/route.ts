@@ -1,15 +1,17 @@
 import { prisma } from "@/lib/db";
-import { fail, ok, requireApiAdmin } from "@/lib/api";
+import { fail, ok, requireApiStaff } from "@/lib/api";
+import { canManageBank } from "@/lib/access";
 import type { ImportDraft } from "@/lib/types";
 
 const STALE_MS = 10 * 60 * 1000;
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const auth = await requireApiAdmin();
+  const auth = await requireApiStaff();
   if (auth.response) return auth.response;
   const { id } = await params;
   let job = await prisma.aiJob.findUnique({ where: { id } });
   if (!job) return fail("任务不存在", 404);
+  if (!(await canManageBank(auth.user, job.bankId))) return fail("没有该题库的管理权限", 403);
 
   // 服务重启后内存中的任务会丢失，超过 10 分钟未更新则标记失败
   if (

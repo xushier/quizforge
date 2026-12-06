@@ -268,8 +268,12 @@ export function UserManagement({
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">{user.groupName || "未分组"}</td>
                       <td className="px-4 py-3">
-                        <Badge variant={user.role === "admin" ? "default" : "outline"}>
-                          {user.role === "admin" ? "管理员" : "用户"}
+                        <Badge
+                          variant={
+                            user.role === "admin" ? "default" : user.role === "bank_admin" ? "soft" : "outline"
+                          }
+                        >
+                          {user.role === "admin" ? "超级管理员" : user.role === "bank_admin" ? "题库管理员" : "用户"}
                         </Badge>
                       </td>
                       <td className="px-4 py-3">
@@ -386,7 +390,8 @@ export function UserManagement({
                   onChange={(event) => setForm((prev) => ({ ...prev, role: event.target.value }))}
                 >
                   <option value="user">普通用户</option>
-                  <option value="admin">管理员</option>
+                  <option value="bank_admin">题库管理员</option>
+                  <option value="admin">超级管理员</option>
                 </Select>
               </div>
               <div>

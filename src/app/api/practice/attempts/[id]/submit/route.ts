@@ -79,6 +79,27 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     );
   }
 
+  // 每日一练完成后记录打卡
+  if (config.source === "daily" && config.dailyDate) {
+    await prisma.dailyCheckin.upsert({
+      where: { userId_date: { userId: auth.user.id, date: config.dailyDate } },
+      update: {
+        attemptId: attempt.id,
+        questionCount: questionIds.length,
+        answeredCount: graded.answeredCount,
+        correctCount: graded.correctCount,
+      },
+      create: {
+        userId: auth.user.id,
+        date: config.dailyDate,
+        attemptId: attempt.id,
+        questionCount: questionIds.length,
+        answeredCount: graded.answeredCount,
+        correctCount: graded.correctCount,
+      },
+    });
+  }
+
   return ok({
     ok: true,
     score: graded.totalScore,

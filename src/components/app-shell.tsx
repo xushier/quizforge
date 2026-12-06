@@ -5,12 +5,15 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
+  BarChart3,
   Bell,
+  CalendarCheck,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
   FileCheck2,
   Flag,
+  History,
   LayoutDashboard,
   Library,
   LogOut,
@@ -59,6 +62,7 @@ const USER_NAV: NavItem[] = [
   { href: "/dashboard", label: "工作台", icon: LayoutDashboard, exact: true },
   { href: "/banks", label: "题库练习", icon: Library },
   { href: "/exams", label: "考试中心", icon: FileCheck2 },
+  { href: "/daily", label: "每日一练", icon: CalendarCheck },
   { href: "/wrong-book", label: "错题本", icon: NotebookPen },
   { href: "/favorites", label: "我的收藏", icon: Star },
   { href: "/notifications", label: "通知中心", icon: Bell },
@@ -67,11 +71,13 @@ const USER_NAV: NavItem[] = [
 const ADMIN_NAV: NavItem[] = [
   { href: "/admin", label: "管理概览", icon: LayoutDashboard, exact: true },
   { href: "/admin/banks", label: "题库管理", icon: Library },
+  { href: "/admin/analytics", label: "学情分析", icon: BarChart3 },
   { href: "/admin/users", label: "用户与分组", icon: Users },
   { href: "/admin/exams", label: "考试管理", icon: ClipboardList },
   { href: "/admin/reports", label: "题库纠错", icon: Flag },
   { href: "/admin/notifications", label: "通知配置", icon: Send },
   { href: "/admin/settings", label: "系统设置", icon: Settings },
+  { href: "/admin/audit", label: "审计日志", icon: History },
 ];
 
 function isActive(pathname: string, item: NavItem) {
@@ -173,6 +179,11 @@ function SidebarContent({
       >
         {renderNav(USER_NAV)}
         {user.role === "admin" && renderNav(ADMIN_NAV, "管理后台")}
+        {user.role === "bank_admin" &&
+          renderNav(
+            ADMIN_NAV.filter((item) => item.href === "/admin/banks" || item.href === "/admin/analytics"),
+            "题库管理"
+          )}
       </div>
 
       <div className={cn("border-t", collapsed ? "p-2" : "p-3")}>
@@ -210,7 +221,11 @@ function SidebarContent({
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{user.displayName}</span>
               <span className="block truncate text-[11px] text-muted-foreground">
-                {user.role === "admin" ? "管理员" : user.groupName || "普通用户"}
+                {user.role === "admin"
+                  ? "超级管理员"
+                  : user.role === "bank_admin"
+                    ? "题库管理员"
+                    : user.groupName || "普通用户"}
               </span>
             </span>
           )}
