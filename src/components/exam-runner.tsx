@@ -14,12 +14,14 @@ import {
   Send,
   Star,
   Timer,
+  X,
 } from "lucide-react";
-import { cn, formatDuration } from "@/lib/utils";
+import { cn, formatDuration, isTypingTarget } from "@/lib/utils";
 import { isQuestionAnswered } from "@/lib/question";
 import { apiRequest, toggleFavorite } from "@/lib/client";
 import type { QuestionDTO } from "@/lib/types";
-import { QuestionView } from "@/components/question-view";
+import { QuestionView, displayOptionsOf } from "@/components/question-view";
+import { Sheet, SheetClose, SheetContent } from "@/components/ui/dialog";
 import { AnswerCard } from "@/components/answer-card";
 import { ReportDialog } from "@/components/report-dialog";
 import { useExamFocusMode } from "@/components/exam-focus";
@@ -70,6 +72,7 @@ export function ExamRunner({
   const [cardOpen, setCardOpen] = useState(false);
   const submittedRef = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shortcutRef = useRef<(event: KeyboardEvent) => void>(() => {});
 
   const answeredCount = useMemo(
     () => questions.filter((question) => isQuestionAnswered(question.type, answers[question.id])).length,
@@ -144,6 +147,53 @@ export function ExamRunner({
     }, 700);
   }
 
+  const shortcutQuestion = questions[current];
+  shortcutRef.current = (event) => {
+    if (submitOpen || reportId || cardOpen || submitting) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || isTypingTarget(event.target)) return;
+
+    if (event.key === "Enter") {
+      if (event.target instanceof HTMLElement && event.target.closest("button, a, [role='button']")) return;
+      if (current < questions.length - 1) {
+        event.preventDefault();
+        setCurrent((prev) => Math.min(questions.length - 1, prev + 1));
+      }
+      return;
+    }
+
+    if (!shortcutQuestion) return;
+    const optionIndex = Number(event.key) - 1;
+    if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex > 3) return;
+
+    if (shortcutQuestion.type === "single") {
+      const option = displayOptionsOf(shortcutQuestion)[optionIndex];
+      if (!option) return;
+      event.preventDefault();
+      updateAnswer(shortcutQuestion.id, option.key);
+    } else if (shortcutQuestion.type === "multiple") {
+      const option = displayOptionsOf(shortcutQuestion)[optionIndex];
+      if (!option) return;
+      event.preventDefault();
+      const value = answers[shortcutQuestion.id];
+      const selected = Array.isArray(value) ? (value as string[]) : [];
+      updateAnswer(
+        shortcutQuestion.id,
+        selected.includes(option.key)
+          ? selected.filter((item) => item !== option.key)
+          : [...selected, option.key]
+      );
+    } else if (shortcutQuestion.type === "judge" && optionIndex < 2) {
+      event.preventDefault();
+      updateAnswer(shortcutQuestion.id, optionIndex === 0 ? "true" : "false");
+    }
+  };
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => shortcutRef.current(event);
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
   async function favorite(questionId: string) {
     const result = await toggleFavorite(questionId);
     if (!result.ok) {
@@ -188,6 +238,7 @@ export function ExamRunner({
           <div className="text-sm text-muted-foreground">
             已答 {answeredCount}/{questions.length}
           </div>
+          <span className="hidden text-xs text-muted-foreground xl:inline">1-4 选项 · Enter 下一题</span>
           <div className="ml-auto flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => setCardOpen((value) => !value)} className="lg:hidden">
               <ListChecks /> 答题卡
@@ -248,8 +299,33 @@ export function ExamRunner({
           </div>
         </div>
 
-        <aside className={cn("rounded-xl border bg-card p-4", cardOpen ? "block" : "hidden lg:block")}>
+        <aside className="hidden rounded-xl border bg-card p-4 lg:block">
           <p className="mb-3 text-sm font-semibold">答题卡</p>
+          <AnswerCard
+            questions={questions}
+            answers={answers}
+            marked={marked}
+            current={current}
+            onJump={(index) => setCurrent(index)}
+          />
+        </aside>
+      </div>
+
+      <Sheet open={cardOpen} onOpenChange={setCardOpen}>
+        <SheetContent side="right" className="w-[85vw] max-w-sm overflow-y-auto p-5 lg:hidden">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <p className="text-base font-semibold">答题卡</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                已答 {answeredCount}/{questions.length}，点击题号跳转
+              </p>
+            </div>
+            <SheetClose asChild>
+              <Button variant="ghost" size="iconSm" aria-label="关闭答题卡">
+                <X />
+              </Button>
+            </SheetClose>
+          </div>
           <AnswerCard
             questions={questions}
             answers={answers}
@@ -257,11 +333,11 @@ export function ExamRunner({
             current={current}
             onJump={(index) => {
               setCurrent(index);
-              if (window.innerWidth < 1024) setCardOpen(false);
+              setCardOpen(false);
             }}
           />
-        </aside>
-      </div>
+        </SheetContent>
+      </Sheet>
 
       <AlertDialog open={submitOpen} onOpenChange={setSubmitOpen}>
         <AlertDialogContent>

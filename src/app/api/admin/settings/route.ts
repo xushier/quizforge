@@ -1,7 +1,7 @@
 import { ok, readJson, requireApiAdmin, fail } from "@/lib/api";
 import { getSettings, setSettings } from "@/lib/settings";
 
-const ALLOWED_PREFIXES = ["site.", "practice.", "ai.", "webpush."];
+const ALLOWED_PREFIXES = ["site.", "practice.", "ai.", "webpush.", "notify."];
 
 export async function GET() {
   const auth = await requireApiAdmin();

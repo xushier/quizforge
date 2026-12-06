@@ -5,6 +5,13 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/** 键盘快捷键触发时，判断焦点是否在可输入元素内，避免误触。 */
+export function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  return ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+}
+
 export function safeJson<T>(value: string | null | undefined, fallback: T): T {
   if (!value) return fallback;
   try {

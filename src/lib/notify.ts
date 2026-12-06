@@ -241,6 +241,31 @@ export async function createInAppNotifications(
   return unique.length;
 }
 
+/** 替换通知模板中的 {变量}，未提供的变量原样保留。 */
+export function renderNotificationTemplate(
+  template: string,
+  vars: Record<string, string | number>
+) {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) =>
+    key in vars ? String(vars[key]) : match
+  );
+}
+
+/** 读取后台可自定义的通知文案，留空时使用内置默认文案。 */
+export async function resolveNotificationText(
+  event: string,
+  fallback: { title: string; content: string },
+  vars: Record<string, string | number>
+) {
+  const settings = await getSettings();
+  const title = settings[`notify.${event}.title`] || fallback.title;
+  const content = settings[`notify.${event}.content`] || fallback.content;
+  return {
+    title: renderNotificationTemplate(title, vars),
+    content: renderNotificationTemplate(content, vars),
+  };
+}
+
 export async function getAdminIds(): Promise<string[]> {
   const admins = await prisma.user.findMany({
     where: { role: "admin", status: "active" },

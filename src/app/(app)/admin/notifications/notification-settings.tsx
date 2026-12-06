@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   BellRing,
+  FileText,
   History,
   Megaphone,
   Pencil,
@@ -67,6 +68,21 @@ interface LogItem {
   createdAt: string;
 }
 
+interface TemplateItem {
+  event: string;
+  label: string;
+  title: string;
+  content: string;
+}
+
+const TEMPLATE_HINTS: Record<string, string> = {
+  exam_created: "可用变量：{examTitle} {startText} {startTime} {duration} {totalScore} {typeText}",
+  exam_reminder: "可用变量：{examTitle} {startTime} {duration}",
+  exam_submitted: "可用变量：{examTitle} {userName} {score} {maxScore}",
+  exam_finished: "可用变量：{examTitle}",
+  exam_absent: "可用变量：{examTitle} {endTime} {absentCount} {absentNames}",
+};
+
 const CHANNEL_TYPES = Object.keys(CHANNEL_LABELS);
 
 const CONFIG_FIELDS: Record<
@@ -119,12 +135,14 @@ const LEVEL_VARIANTS: Record<string, "secondary" | "warning" | "success"> = {
 export function NotificationSettings({
   channels,
   rules,
+  templates,
   notices,
   logs,
   webpushReady,
 }: {
   channels: ChannelItem[];
   rules: RuleItem[];
+  templates: TemplateItem[];
   notices: NoticeItem[];
   logs: LogItem[];
   webpushReady: boolean;
@@ -140,6 +158,9 @@ export function NotificationSettings({
         <TabsTrigger value="rules">
           <BellRing className="mr-1.5 h-4 w-4" /> 自动通知
         </TabsTrigger>
+        <TabsTrigger value="templates">
+          <FileText className="mr-1.5 h-4 w-4" /> 通知文案
+        </TabsTrigger>
         <TabsTrigger value="notices">
           <Megaphone className="mr-1.5 h-4 w-4" /> 系统公告
         </TabsTrigger>
@@ -153,6 +174,9 @@ export function NotificationSettings({
       </TabsContent>
       <TabsContent value="rules">
         <RulesPanel rules={rules} channels={channels} onChanged={() => router.refresh()} />
+      </TabsContent>
+      <TabsContent value="templates">
+        <TemplatesPanel templates={templates} />
       </TabsContent>
       <TabsContent value="notices">
         <NoticesPanel notices={notices} channels={channels} onChanged={() => router.refresh()} />
@@ -450,6 +474,76 @@ function ChannelsPanel({
   );
 }
 
+function TemplatesPanel({ templates }: { templates: TemplateItem[] }) {
+  const [items, setItems] = useState(templates);
+  const [saving, setSaving] = useState(false);
+
+  function update(event: string, patch: Partial<TemplateItem>) {
+    setItems((prev) => prev.map((item) => (item.event === event ? { ...item, ...patch } : item)));
+  }
+
+  async function save() {
+    setSaving(true);
+    const values = Object.fromEntries(
+      items.flatMap((item) => [
+        [`notify.${item.event}.title`, item.title],
+        [`notify.${item.event}.content`, item.content],
+      ])
+    );
+    const result = await apiRequest("/api/admin/settings", {
+      method: "PUT",
+      body: JSON.stringify({ values }),
+    });
+    setSaving(false);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success("通知文案已保存");
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex-row flex-wrap items-start justify-between gap-2 space-y-0">
+        <div>
+          <CardTitle className="text-base">通知文案</CardTitle>
+          <CardDescription>
+            站内通知与外部渠道共用同一套文案，留空的标题或内容会使用内置默认文案。
+          </CardDescription>
+        </div>
+        <Button onClick={() => void save()} disabled={saving}>
+          {saving ? "保存中…" : "保存文案"}
+        </Button>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {items.map((item) => (
+          <div key={item.event} className="space-y-3 rounded-xl border p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-medium">{item.label}</p>
+              <span className="text-xs text-muted-foreground">{TEMPLATE_HINTS[item.event]}</span>
+            </div>
+            <div className="space-y-2">
+              <Label>标题</Label>
+              <Input
+                value={item.title}
+                onChange={(event) => update(item.event, { title: event.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>内容</Label>
+              <Textarea
+                rows={2}
+                value={item.content}
+                onChange={(event) => update(item.event, { content: event.target.value })}
+              />
+            </div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
 function RulesPanel({
   rules,
   channels,
@@ -497,8 +591,10 @@ function RulesPanel({
                 <p className="text-sm font-medium">{rule.label}</p>
                 <p className="text-xs text-muted-foreground">
                   {rule.event === "exam_created" && "创建正式考试后发送考试安排"}
+                  {rule.event === "exam_reminder" && "考试开始前 30 分钟提醒考生"}
                   {rule.event === "exam_submitted" && "有考生交卷时发送提醒"}
                   {rule.event === "exam_finished" && "全部考生交卷后发送成绩统计通知"}
+                  {rule.event === "exam_absent" && "考试结束后向管理员汇总缺考人员"}
                 </p>
               </div>
               <Switch

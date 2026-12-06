@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { fail, ok, readJson, requireApiAdmin } from "@/lib/api";
 import { pickQuestionsForSections } from "@/lib/exam";
-import { createInAppNotifications, dispatchEvent } from "@/lib/notify";
+import { createInAppNotifications, dispatchEvent, resolveNotificationText } from "@/lib/notify";
 import { safeJson } from "@/lib/utils";
 import { QUESTION_TYPES, TYPE_LABELS, type QuestionType } from "@/lib/constants";
 import type { ExamSection } from "@/lib/types";
@@ -139,15 +139,30 @@ export async function POST(request: Request) {
     .map((section) => `${TYPE_LABELS[section.type]} ${section.count} 道 × ${section.score} 分`)
     .join("，");
   const when = startAt.getTime() > Date.now() ? `定于 ${startAt.toLocaleString("zh-CN")} 开始` : "现在即可参加";
-  const content = `考试「${title}」已发布，${when}，时长 ${duration} 分钟，总分 ${totalScore} 分。题型：${typeText}。`;
+  const notification = await resolveNotificationText(
+    "exam_created",
+    {
+      title: "新的考试通知",
+      content:
+        "考试「{examTitle}」已发布，{startText}，时长 {duration} 分钟，总分 {totalScore} 分。题型：{typeText}。",
+    },
+    {
+      examTitle: title,
+      startText: when,
+      startTime: startAt.toLocaleString("zh-CN"),
+      duration,
+      totalScore,
+      typeText,
+    }
+  );
 
   await createInAppNotifications(participantIds, {
-    title: "新的考试通知",
-    content,
+    title: notification.title,
+    content: notification.content,
     type: "exam",
     link: `/exams/${exam.id}`,
   });
-  void dispatchEvent("exam_created", "新的考试通知", content, {
+  void dispatchEvent("exam_created", notification.title, notification.content, {
     userIds: participantIds,
     link: `/exams/${exam.id}`,
   });

@@ -56,6 +56,20 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   "webpush.publicKey": "",
   "webpush.privateKey": "",
   "webpush.subject": "mailto:admin@example.com",
+
+  "notify.exam_created.title": "新的考试通知",
+  "notify.exam_created.content":
+    "考试「{examTitle}」已发布，{startText}，时长 {duration} 分钟，总分 {totalScore} 分。题型：{typeText}。",
+  "notify.exam_reminder.title": "考试即将开始：{examTitle}",
+  "notify.exam_reminder.content":
+    "考试「{examTitle}」将于 {startTime} 开始，时长 {duration} 分钟，请提前做好准备。",
+  "notify.exam_submitted.title": "考试交卷：{examTitle}",
+  "notify.exam_submitted.content": "{userName} 已交卷，得分 {score}/{maxScore}。",
+  "notify.exam_finished.title": "考试结束：{examTitle}",
+  "notify.exam_finished.content": "考试「{examTitle}」所有考生均已交卷，可前往后台查看成绩统计。",
+  "notify.exam_absent.title": "缺考提醒：{examTitle}",
+  "notify.exam_absent.content":
+    "考试「{examTitle}」已于 {endTime} 结束，共 {absentCount} 人缺考：{absentNames}。",
 };
 
 export type SettingsMap = Record<string, string>;

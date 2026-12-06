@@ -1,5 +1,5 @@
 export const APP_NAME = "QuizForge";
-export const APP_VERSION = "1.6.0";
+export const APP_VERSION = "1.7.0";
 export const APP_AUTHOR = "段松博";
 export const APP_REPO = "https://github.com/xushier/quizforge";
 export const APP_DESCRIPTION = "通用题库与考试系统";
@@ -223,6 +223,17 @@ export const MODE_LABELS: Record<string, string> = {
 
 export const CHANGELOG = [
   {
+    version: "1.7.0",
+    date: "2026-12-06",
+    changes: [
+      "练习与考试作答支持键盘快捷键：数字 1-4 选择选项，Enter 下一题",
+      "题库题目列表支持题干搜索、按标签与难度筛选，并支持批量添加、移除或覆盖标签",
+      "新增考试开始前 30 分钟提醒与考试结束后缺考汇总提醒，可在自动通知规则中配置渠道",
+      "移动端答题卡改为侧边抽屉，跳题后自动关闭，腾出更多答题空间",
+      "通知配置新增「通知文案」，考试相关事件的标题与内容支持变量自定义",
+    ],
+  },
+  {
     version: "1.6.0",
     date: "2026-12-06",
     changes: [
@@ -313,8 +324,10 @@ export const QUESTION_TYPE_HINTS: Record<QuestionType, string> = {
 
 export const EXAM_EVENT_LABELS: Record<string, string> = {
   exam_created: "创建正式考试",
+  exam_reminder: "考试开始前提醒",
   exam_submitted: "考生交卷",
   exam_finished: "考试全部交卷",
+  exam_absent: "缺考提醒",
 };
 
 export const CHANNEL_LABELS: Record<string, string> = {

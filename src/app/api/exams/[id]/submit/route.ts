@@ -1,7 +1,12 @@
 import { prisma } from "@/lib/db";
 import { fail, ok, readJson, requireApiUser } from "@/lib/api";
 import { gradeQuestionSet, loadQaConfig, recordWrongQuestions } from "@/lib/exam";
-import { createInAppNotifications, dispatchEvent, getAdminIds } from "@/lib/notify";
+import {
+  createInAppNotifications,
+  dispatchEvent,
+  getAdminIds,
+  resolveNotificationText,
+} from "@/lib/notify";
 import { safeJson } from "@/lib/utils";
 import type { ExamConfig } from "@/lib/types";
 import { isQuestionAnswered } from "@/lib/question";
@@ -80,14 +85,26 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   );
 
   const adminIds = await getAdminIds();
-  const submitContent = `${auth.user.displayName} 已交卷，得分 ${graded.totalScore}/${graded.maxScore}。`;
+  const submitNotification = await resolveNotificationText(
+    "exam_submitted",
+    {
+      title: "考试交卷：{examTitle}",
+      content: "{userName} 已交卷，得分 {score}/{maxScore}。",
+    },
+    {
+      examTitle: exam.title,
+      userName: auth.user.displayName,
+      score: graded.totalScore,
+      maxScore: graded.maxScore,
+    }
+  );
   await createInAppNotifications(adminIds, {
-    title: `考试交卷：${exam.title}`,
-    content: submitContent,
+    title: submitNotification.title,
+    content: submitNotification.content,
     type: "exam",
     link: `/admin/exams/${exam.id}`,
   });
-  void dispatchEvent("exam_submitted", `考试交卷：${exam.title}`, submitContent, {
+  void dispatchEvent("exam_submitted", submitNotification.title, submitNotification.content, {
     link: `/admin/exams/${exam.id}`,
   });
 
@@ -95,14 +112,21 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     where: { examId: id, status: { not: "submitted" } },
   });
   if (remaining === 0) {
-    const finishContent = `考试「${exam.title}」所有考生均已交卷，可前往后台查看成绩统计。`;
+    const finishNotification = await resolveNotificationText(
+      "exam_finished",
+      {
+        title: "考试结束：{examTitle}",
+        content: "考试「{examTitle}」所有考生均已交卷，可前往后台查看成绩统计。",
+      },
+      { examTitle: exam.title }
+    );
     await createInAppNotifications(adminIds, {
-      title: `考试结束：${exam.title}`,
-      content: finishContent,
+      title: finishNotification.title,
+      content: finishNotification.content,
       type: "exam",
       link: `/admin/exams/${exam.id}`,
     });
-    void dispatchEvent("exam_finished", `考试结束：${exam.title}`, finishContent, {
+    void dispatchEvent("exam_finished", finishNotification.title, finishNotification.content, {
       link: `/admin/exams/${exam.id}`,
     });
   }

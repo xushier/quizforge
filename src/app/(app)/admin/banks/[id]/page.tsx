@@ -4,6 +4,7 @@ import { BookMarked, FileText, Sparkles, Upload, Users } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requirePageAdmin } from "@/lib/page";
 import { TYPE_LABELS, type QuestionType } from "@/lib/constants";
+import { safeJson } from "@/lib/utils";
 import { Badge, PageHeader } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { BankQuestionManager } from "./question-manager";
@@ -18,7 +19,14 @@ export default async function AdminBankDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ page?: string; type?: string; keyword?: string; focus?: string }>;
+  searchParams: Promise<{
+    page?: string;
+    type?: string;
+    keyword?: string;
+    focus?: string;
+    tag?: string;
+    difficulty?: string;
+  }>;
 }) {
   await requirePageAdmin();
   const { id } = await params;
@@ -36,13 +44,17 @@ export default async function AdminBankDetailPage({
   const type = query.type || "";
   const keyword = (query.keyword || "").trim();
   const focus = (query.focus || "").trim();
+  const tag = (query.tag || "").trim();
+  const difficulty = ["1", "2", "3"].includes(query.difficulty || "") ? query.difficulty! : "";
   const where = {
     bankId: id,
     ...(type ? { type } : {}),
     ...(keyword ? { content: { contains: keyword } } : {}),
+    ...(tag ? { tags: { contains: `"${tag}"` } } : {}),
+    ...(difficulty ? { difficulty: Number(difficulty) } : {}),
   };
 
-  const [questions, total, groups, focusedQuestion] = await Promise.all([
+  const [questions, total, groups, focusedQuestion, tagRows] = await Promise.all([
     prisma.question.findMany({
       where,
       include: { _count: { select: { children: true } } },
@@ -62,7 +74,16 @@ export default async function AdminBankDetailPage({
           include: { _count: { select: { children: true } } },
         })
       : Promise.resolve(null),
+    prisma.question.findMany({
+      where: { bankId: id },
+      select: { tags: true },
+      distinct: ["tags"],
+    }),
   ]);
+
+  const tagOptions = [...new Set(tagRows.flatMap((row) => safeJson<string[]>(row.tags, [])))]
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b, "zh-CN"));
 
   const displayQuestions =
     focusedQuestion && !questions.some((question) => question.id === focusedQuestion.id)
@@ -141,6 +162,9 @@ export default async function AdminBankDetailPage({
         type={type}
         keyword={keyword}
         focus={focus}
+        tag={tag}
+        difficulty={difficulty}
+        tagOptions={tagOptions}
       />
     </div>
   );

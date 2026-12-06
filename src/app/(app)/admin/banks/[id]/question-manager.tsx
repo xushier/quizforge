@@ -4,17 +4,25 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Flag, GitBranch, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Flag, GitBranch, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { QUESTION_TYPES, TYPE_LABELS, type QuestionType } from "@/lib/constants";
-import { cn } from "@/lib/utils";
+import { cn, safeJson } from "@/lib/utils";
 import { parseStoredAnswer } from "@/lib/question";
 import { formatAnswerValue } from "@/components/question-view";
 import { apiRequest } from "@/lib/client";
 import { Button } from "@/components/ui/button";
-import { Input, Select } from "@/components/ui/form";
+import { Input, Label, Select } from "@/components/ui/form";
 import { Badge } from "@/components/ui/misc";
 import { Checkbox } from "@/components/ui/form";
 import { ConfirmDialog } from "@/components/ui/confirm";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { QuestionEditorDialog, type AdminQuestion } from "./question-editor";
 import { DeriveDialog } from "./derive-dialog";
 
@@ -27,6 +35,9 @@ export function BankQuestionManager({
   type,
   keyword,
   focus,
+  tag,
+  difficulty,
+  tagOptions,
 }: {
   bankId: string;
   questions: AdminQuestion[];
@@ -36,6 +47,9 @@ export function BankQuestionManager({
   type: string;
   keyword: string;
   focus?: string;
+  tag: string;
+  difficulty: string;
+  tagOptions: string[];
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -47,6 +61,10 @@ export function BankQuestionManager({
   const [deleteTarget, setDeleteTarget] = useState<AdminQuestion | null>(null);
   const [batchOpen, setBatchOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [batchTagOpen, setBatchTagOpen] = useState(false);
+  const [batchTagMode, setBatchTagMode] = useState<"add" | "remove" | "replace">("add");
+  const [batchTagText, setBatchTagText] = useState("");
+  const [tagSaving, setTagSaving] = useState(false);
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
@@ -95,6 +113,31 @@ export function BankQuestionManager({
     refresh();
   }
 
+  async function saveBatchTags() {
+    const tags = batchTagText
+      .split(/[,，、\s]+/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+    if (tags.length === 0) {
+      toast.error("请填写要修改的标签");
+      return;
+    }
+    setTagSaving(true);
+    const result = await apiRequest<{ updated?: number }>("/api/admin/questions/batch-tags", {
+      method: "POST",
+      body: JSON.stringify({ ids: selected, tags, mode: batchTagMode }),
+    });
+    setTagSaving(false);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success(`已更新 ${result.data.updated ?? selected.length} 道题目的标签`);
+    setBatchTagOpen(false);
+    setBatchTagText("");
+    refresh();
+  }
+
   return (
     <div>
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
@@ -122,10 +165,37 @@ export function BankQuestionManager({
             </option>
           ))}
         </Select>
+        <Select
+          value={tag}
+          onChange={(event) => navigate({ tag: event.target.value || undefined, page: undefined })}
+          className="lg:w-40"
+        >
+          <option value="">全部标签</option>
+          {tagOptions.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </Select>
+        <Select
+          value={difficulty}
+          onChange={(event) => navigate({ difficulty: event.target.value || undefined, page: undefined })}
+          className="lg:w-36"
+        >
+          <option value="">全部难度</option>
+          <option value="1">难度 1</option>
+          <option value="2">难度 2</option>
+          <option value="3">难度 3</option>
+        </Select>
         {selected.length > 0 && (
-          <Button variant="destructive" onClick={() => setBatchOpen(true)}>
-            <Trash2 /> 删除选中（{selected.length}）
-          </Button>
+          <>
+            <Button variant="outline" onClick={() => setBatchTagOpen(true)}>
+              <Tag /> 改标签（{selected.length}）
+            </Button>
+            <Button variant="destructive" onClick={() => setBatchOpen(true)}>
+              <Trash2 /> 删除选中（{selected.length}）
+            </Button>
+          </>
         )}
         <Button
           onClick={() => {
@@ -177,6 +247,7 @@ export function BankQuestionManager({
             ) : (
               questions.map((question) => {
                 const answer = parseStoredAnswer(question.type, question.answer);
+                const tags = safeJson<string[]>(question.tags, []);
                 const options = (() => {
                   try {
                     return JSON.parse(question.options) || [];
@@ -209,10 +280,18 @@ export function BankQuestionManager({
                     </td>
                     <td className="px-3 py-3">
                       <p className="line-clamp-2 max-w-xl whitespace-pre-wrap">{question.content}</p>
-                      <div className="mt-1 flex flex-wrap gap-1">
+                      <div className="mt-1 flex flex-wrap items-center gap-1">
                         {question.status !== "active" && <Badge variant="secondary">已停用</Badge>}
                         {question.difficulty > 1 && (
                           <Badge variant="soft">难度 {question.difficulty}</Badge>
+                        )}
+                        {tags.slice(0, 3).map((item) => (
+                          <Badge key={item} variant="outline">
+                            # {item}
+                          </Badge>
+                        ))}
+                        {tags.length > 3 && (
+                          <span className="text-[11px] text-muted-foreground">+{tags.length - 3}</span>
                         )}
                       </div>
                     </td>
@@ -326,6 +405,46 @@ export function BankQuestionManager({
         loading={loading}
         onConfirm={removeBatch}
       />
+
+      <Dialog open={batchTagOpen} onOpenChange={setBatchTagOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>批量修改标签</DialogTitle>
+            <DialogDescription>
+              将作用于选中的 {selected.length} 道题目，每道题最多保留 10 个标签。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>操作方式</Label>
+              <Select
+                value={batchTagMode}
+                onChange={(event) => setBatchTagMode(event.target.value as "add" | "remove" | "replace")}
+              >
+                <option value="add">添加标签（保留原有标签）</option>
+                <option value="remove">移除标签</option>
+                <option value="replace">覆盖标签（清空后设置）</option>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>标签</Label>
+              <Input
+                value={batchTagText}
+                onChange={(event) => setBatchTagText(event.target.value)}
+                placeholder="多个标签用逗号分隔，例如：高频考点，易错"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBatchTagOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={() => void saveBatchTags()} disabled={tagSaving}>
+              {tagSaving ? "保存中…" : "保存"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

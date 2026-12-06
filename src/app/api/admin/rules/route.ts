@@ -10,7 +10,7 @@ export async function GET() {
   const rules = await prisma.notificationRule.findMany();
   const map = new Map(rules.map((rule) => [rule.event, rule]));
   return ok({
-    items: ["exam_created", "exam_submitted", "exam_finished"].map((event) => {
+    items: Object.keys(EXAM_EVENT_LABELS).map((event) => {
       const rule = map.get(event);
       return {
         event,

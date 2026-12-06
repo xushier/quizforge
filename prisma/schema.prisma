@@ -239,11 +239,13 @@ model Exam {
   createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
   config      String   @default("{}") // JSON { sections:[{type,count,score}], duration, allowEarlySubmit, shuffle }
   totalScore  Float    @default(0)
-  startAt     DateTime @default(now())
-  endAt       DateTime?
-  status      String   @default("scheduled") // scheduled | closed
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  startAt          DateTime @default(now())
+  endAt            DateTime?
+  status           String   @default("scheduled") // scheduled | closed
+  reminderSentAt   DateTime?
+  absentNotifiedAt DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   questions    ExamQuestion[]
   participants ExamParticipant[]

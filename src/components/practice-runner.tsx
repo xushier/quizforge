@@ -6,8 +6,9 @@ import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, CheckCircle2, Flag, Sparkles, Star } from "lucide-react";
 import type { AnalysisSource, QuestionDTO } from "@/lib/types";
 import { isQuestionAnswered } from "@/lib/question";
+import { isTypingTarget } from "@/lib/utils";
 import { apiRequest, toggleFavorite } from "@/lib/client";
-import { QuestionView } from "@/components/question-view";
+import { QuestionView, displayOptionsOf } from "@/components/question-view";
 import { ReportDialog } from "@/components/report-dialog";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/form";
@@ -66,6 +67,7 @@ export function PracticeRunner({
   const [aiSources, setAiSources] = useState<Record<string, AnalysisSource[]>>({});
   const [aiLoadingId, setAiLoadingId] = useState<string | null>(null);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shortcutRef = useRef<(event: KeyboardEvent) => void>(() => {});
 
   useEffect(() => {
     setAutoAdvance(window.localStorage.getItem(AUTO_ADVANCE_KEY) !== "0");
@@ -131,6 +133,7 @@ export function PracticeRunner({
   }
 
   async function advanceNext() {
+    clearAdvanceTimer();
     const next = current + 1;
     if (next >= totalQuestions) return;
     if (next < questionsRef.current.length) {
@@ -140,6 +143,55 @@ export function PracticeRunner({
     const loaded = await loadMore();
     if (next < loaded) setCurrent(next);
   }
+
+  const shortcutQuestion = questions[current];
+  shortcutRef.current = (event) => {
+    if (reportId || submitting || loadingMore) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || isTypingTarget(event.target)) return;
+
+    if (event.key === "Enter") {
+      // 焦点在按钮/链接上时交给原生回车行为，避免重复触发
+      if (event.target instanceof HTMLElement && event.target.closest("button, a, [role='button']")) return;
+      if (current < totalQuestions - 1) {
+        event.preventDefault();
+        void advanceNext();
+      }
+      return;
+    }
+
+    if (!shortcutQuestion) return;
+    const optionIndex = Number(event.key) - 1;
+    if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex > 3) return;
+
+    if (shortcutQuestion.type === "single") {
+      const option = displayOptionsOf(shortcutQuestion)[optionIndex];
+      if (!option) return;
+      event.preventDefault();
+      updateAnswer(shortcutQuestion.id, option.key);
+    } else if (shortcutQuestion.type === "multiple") {
+      const option = displayOptionsOf(shortcutQuestion)[optionIndex];
+      if (!option) return;
+      event.preventDefault();
+      const value = answers[shortcutQuestion.id];
+      const selected = Array.isArray(value) ? (value as string[]) : [];
+      updateAnswer(
+        shortcutQuestion.id,
+        selected.includes(option.key)
+          ? selected.filter((item) => item !== option.key)
+          : [...selected, option.key]
+      );
+    } else if (shortcutQuestion.type === "judge" && optionIndex < 2) {
+      event.preventDefault();
+      updateAnswer(shortcutQuestion.id, optionIndex === 0 ? "true" : "false");
+    }
+  };
+
+  useEffect(() => {
+    if (mode !== "practice") return;
+    const handler = (event: KeyboardEvent) => shortcutRef.current(event);
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [mode]);
 
   const answeredCount = useMemo(
     () => questions.filter((question) => isQuestionAnswered(question.type, answers[question.id])).length,
@@ -291,9 +343,12 @@ export function PracticeRunner({
           </label>
         }
       />
-      <div className="mb-4">
+      <div className="mb-2">
         <Progress value={((current + 1) / totalQuestions) * 100} />
       </div>
+      <p className="mb-4 hidden text-xs text-muted-foreground sm:block">
+        快捷键：1-4 选择选项，Enter 下一题
+      </p>
 
       {question && (
         <QuestionView

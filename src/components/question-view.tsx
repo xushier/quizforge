@@ -24,6 +24,21 @@ export function formatAnswerValue(type: string, answer: unknown, options: Option
   return String(answer ?? "");
 }
 
+/** 按选项乱序规则得到展示顺序，并按位置重新编号 A、B、C… */
+export function displayOptionsOf(
+  question: Pick<QuestionDTO, "options" | "optionOrder">
+): Array<Option & { displayKey: string }> {
+  const map = new Map(question.options.map((option) => [option.key, option]));
+  const ordered =
+    question.optionOrder && question.optionOrder.length > 0
+      ? question.optionOrder.map((key) => map.get(key)).filter((item): item is Option => !!item)
+      : question.options;
+  return ordered.map((option, index) => ({
+    ...option,
+    displayKey: "ABCDEFGH"[index] || option.key,
+  }));
+}
+
 function blankCount(content: string) {
   const matches = content.match(/_{2,}|＿{2,}/g);
   return Math.max(1, Math.min(8, matches?.length || 1));
@@ -63,20 +78,10 @@ export function QuestionView({
   showWrongCount = true,
   result,
 }: QuestionViewProps) {
-  const options = useMemo(() => {
-    if (!question.optionOrder || question.optionOrder.length === 0) return question.options;
-    const map = new Map(question.options.map((option) => [option.key, option]));
-    return question.optionOrder.map((key) => map.get(key)).filter((item): item is Option => !!item);
-  }, [question.options, question.optionOrder]);
-
   // 选项内容按乱序排列后，重新按位置标记 A、B、C…，实现真正的选项乱序
   const displayOptions = useMemo(
-    () =>
-      options.map((option, index) => ({
-        ...option,
-        displayKey: "ABCDEFGH"[index] || option.key,
-      })),
-    [options]
+    () => displayOptionsOf(question),
+    [question.options, question.optionOrder]
   );
 
   const displayKeyMap = useMemo(

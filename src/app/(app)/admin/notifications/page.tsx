@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { requirePageAdmin } from "@/lib/page";
+import { getSettings } from "@/lib/settings";
 import { safeJson } from "@/lib/utils";
 import { EXAM_EVENT_LABELS, CHANNEL_LABELS } from "@/lib/constants";
 import { PageHeader } from "@/components/ui/misc";
@@ -10,13 +11,16 @@ export const dynamic = "force-dynamic";
 export default async function AdminNotificationsPage() {
   await requirePageAdmin();
 
-  const [channels, rules, notices, logs, webpushSetting] = await Promise.all([
+  const [channels, rules, notices, logs, webpushSetting, settings] = await Promise.all([
     prisma.notificationChannel.findMany({ orderBy: { createdAt: "asc" } }),
     prisma.notificationRule.findMany(),
     prisma.systemNotice.findMany({ orderBy: { createdAt: "desc" }, take: 30 }),
     prisma.notificationLog.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
     prisma.systemSetting.findUnique({ where: { key: "webpush.publicKey" } }),
+    getSettings(),
   ]);
+
+  const events = Object.keys(EXAM_EVENT_LABELS);
 
   const ruleMap = new Map(rules.map((rule) => [rule.event, rule]));
 
@@ -36,7 +40,7 @@ export default async function AdminNotificationsPage() {
           config: safeJson<Record<string, string>>(channel.config, {}),
           enabled: channel.enabled,
         }))}
-        rules={["exam_created", "exam_submitted", "exam_finished"].map((event) => {
+        rules={events.map((event) => {
           const rule = ruleMap.get(event);
           return {
             event,
@@ -45,6 +49,12 @@ export default async function AdminNotificationsPage() {
             channelIds: safeJson<string[]>(rule?.channelIds, []),
           };
         })}
+        templates={events.map((event) => ({
+          event,
+          label: EXAM_EVENT_LABELS[event] || event,
+          title: settings[`notify.${event}.title`] || "",
+          content: settings[`notify.${event}.content`] || "",
+        }))}
         notices={notices.map((notice) => ({
           id: notice.id,
           title: notice.title,
