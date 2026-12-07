@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileDrop } from "@/components/ui/file-drop";
 import { ConfirmDialog } from "@/components/ui/confirm";
+import { Select } from "@/components/ui/form";
 import { Badge } from "@/components/ui/misc";
 
 interface DocumentItem {
@@ -231,16 +232,15 @@ export function DocumentsPanel({
             <Badge variant={emptyAnalysisCount > 0 ? "warning" : "success"}>
               {emptyAnalysisCount > 0 ? `${emptyAnalysisCount} 道题缺失或解析依据不足` : "全部题目已有解析"}
             </Badge>
-            <select
-              className="h-9 rounded-md border bg-background px-2 text-sm"
+            <Select
+              className="h-9 w-52"
               value={scope}
               onChange={(event) => setScope(event.target.value === "all" ? "all" : "missing")}
               disabled={generating}
-              title="选择解析生成范围"
             >
               <option value="missing">补全缺失/可疑解析</option>
               <option value="all">全量重新解析（覆盖）</option>
-            </select>
+            </Select>
             <Button
               onClick={() => void generate()}
               disabled={generating || !aiReady || (scope === "missing" && emptyAnalysisCount === 0)}

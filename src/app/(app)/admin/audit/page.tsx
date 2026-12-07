@@ -1,11 +1,11 @@
-import { History, Search } from "lucide-react";
+import { History } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requirePageAdmin } from "@/lib/page";
 import { AUDIT_ACTION_LABELS } from "@/lib/audit";
 import { formatDateTime } from "@/lib/utils";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/misc";
-import { Input } from "@/components/ui/form";
 import { Card, CardContent } from "@/components/ui/card";
+import { AuditFilters } from "./audit-filters";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +46,11 @@ export default async function AuditPage({
     prisma.auditLog.groupBy({ by: ["action"], _count: { _all: true }, orderBy: { action: "asc" } }),
   ]);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const actionOptions = actions.map((item) => ({
+    action: item.action,
+    count: item._count._all,
+    label: AUDIT_ACTION_LABELS[item.action] || item.action,
+  }));
 
   return (
     <div>
@@ -54,30 +59,7 @@ export default async function AuditPage({
         description="记录题库导入、题目删除、清空解析、用户与设置变更等敏感操作，便于追溯"
       />
 
-      <form method="get" className="mb-4 flex flex-col gap-2 sm:flex-row">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input name="keyword" defaultValue={keyword} className="pl-9" placeholder="搜索用户名、详情或对象 ID" />
-        </div>
-        <select
-          name="action"
-          defaultValue={action}
-          className="h-10 rounded-md border bg-background px-3 text-sm sm:w-52"
-        >
-          <option value="">全部操作</option>
-          {actions.map((item) => (
-            <option key={item.action} value={item.action}>
-              {AUDIT_ACTION_LABELS[item.action] || item.action}（{item._count._all}）
-            </option>
-          ))}
-        </select>
-        <button
-          type="submit"
-          className="h-10 rounded-md border bg-card px-4 text-sm font-medium hover:bg-accent"
-        >
-          筛选
-        </button>
-      </form>
+      <AuditFilters actions={actionOptions} action={action} keyword={keyword} />
 
       {logs.length === 0 ? (
         <EmptyState icon={<History />} title="暂无审计记录" description="敏感操作发生后会自动记录在这里" />

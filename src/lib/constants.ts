@@ -1,5 +1,5 @@
 export const APP_NAME = "QuizForge";
-export const APP_VERSION = "1.8.0";
+export const APP_VERSION = "1.8.1";
 export const APP_AUTHOR = "段松博";
 export const APP_REPO = "https://github.com/xushier/quizforge";
 export const APP_DESCRIPTION = "通用题库与考试系统";
@@ -222,6 +222,16 @@ export const MODE_LABELS: Record<string, string> = {
 };
 
 export const CHANGELOG = [
+  {
+    version: "1.8.1",
+    date: "2026-12-07",
+    changes: [
+      "模拟考试支持键盘快捷键（数字 1-4 选择选项、Enter 下一题）；模拟考试与正式考试均可答题后自动切换，答题页顶栏可随时开关",
+      "审计日志、学情分析与知识库文档的筛选下拉统一为系统自定义下拉样式",
+      "系统设置的数据备份独立为单独标签页，不再显示在其他设置页下方",
+      "修正练习与评分设置中错题掌握阈值与其他输入项的对齐",
+    ],
+  },
   {
     version: "1.8.0",
     date: "2026-12-07",

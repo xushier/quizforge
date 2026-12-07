@@ -16,15 +16,16 @@ import {
   ListChecks,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatDuration } from "@/lib/utils";
+import { formatDuration, isTypingTarget } from "@/lib/utils";
 import { isQuestionAnswered } from "@/lib/question";
 import { apiRequest, toggleFavorite } from "@/lib/client";
 import type { QuestionDTO } from "@/lib/types";
-import { QuestionView } from "@/components/question-view";
+import { QuestionView, displayOptionsOf } from "@/components/question-view";
 import { AnswerCard } from "@/components/answer-card";
 import { ReportDialog } from "@/components/report-dialog";
 import { useExamFocusMode } from "@/components/exam-focus";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/form";
 import { Badge } from "@/components/ui/misc";
 import {
   AlertDialog,
@@ -36,6 +37,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/tabs";
+
+const AUTO_ADVANCE_KEY = "quizforge.exam.autoAdvance";
+
+/** 多选题最后一次选择后自动切换下一题的等待时间（毫秒） */
+const MULTIPLE_ADVANCE_DELAY = 5000;
 
 export function MockRunner({
   attemptId,
@@ -69,8 +75,11 @@ export function MockRunner({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenSupported, setFullscreenSupported] = useState(false);
   const [cardOpen, setCardOpen] = useState(showCard !== false);
+  const [autoAdvance, setAutoAdvance] = useState(true);
   const submittedRef = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shortcutRef = useRef<(event: KeyboardEvent) => void>(() => {});
 
   const answeredCount = useMemo(
     () => questions.filter((question) => isQuestionAnswered(question.type, answers[question.id])).length,
@@ -80,6 +89,7 @@ export function MockRunner({
   const doSubmit = useCallback(
     async (auto = false) => {
       if (submittedRef.current) return;
+      clearAdvanceTimer();
       submittedRef.current = true;
       setSubmitting(true);
       const result = await apiRequest(`/api/practice/attempts/${attemptId}/submit`, {
@@ -134,9 +144,92 @@ export function MockRunner({
     return () => window.removeEventListener("beforeunload", handler);
   }, []);
 
+  useEffect(() => {
+    try {
+      setAutoAdvance(window.localStorage.getItem(AUTO_ADVANCE_KEY) !== "0");
+    } catch {
+      // 本地存储不可用时使用默认值
+    }
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (advanceTimer.current) clearTimeout(advanceTimer.current);
+    },
+    []
+  );
+
+  function clearAdvanceTimer() {
+    if (advanceTimer.current) {
+      clearTimeout(advanceTimer.current);
+      advanceTimer.current = null;
+    }
+  }
+
+  function toggleAutoAdvance(value: boolean) {
+    setAutoAdvance(value);
+    try {
+      window.localStorage.setItem(AUTO_ADVANCE_KEY, value ? "1" : "0");
+    } catch {
+      // 本地存储不可用时仅在本次生效
+    }
+    if (!value) clearAdvanceTimer();
+  }
+
+  function goTo(index: number) {
+    clearAdvanceTimer();
+    setCurrent(Math.max(0, Math.min(questions.length - 1, index)));
+  }
+
+  const shortcutQuestion = questions[current];
+  shortcutRef.current = (event) => {
+    if (submitOpen || reportId || submitting) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || isTypingTarget(event.target)) return;
+
+    if (event.key === "Enter") {
+      if (event.target instanceof HTMLElement && event.target.closest("button, a, [role='button']")) return;
+      if (current < questions.length - 1) {
+        event.preventDefault();
+        goTo(current + 1);
+      }
+      return;
+    }
+
+    if (!shortcutQuestion) return;
+    const optionIndex = Number(event.key) - 1;
+    if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex > 3) return;
+
+    if (shortcutQuestion.type === "single") {
+      const option = displayOptionsOf(shortcutQuestion)[optionIndex];
+      if (!option) return;
+      event.preventDefault();
+      updateAnswer(shortcutQuestion.id, option.key);
+    } else if (shortcutQuestion.type === "multiple") {
+      const option = displayOptionsOf(shortcutQuestion)[optionIndex];
+      if (!option) return;
+      event.preventDefault();
+      const value = answers[shortcutQuestion.id];
+      const selected = Array.isArray(value) ? (value as string[]) : [];
+      updateAnswer(
+        shortcutQuestion.id,
+        selected.includes(option.key)
+          ? selected.filter((item) => item !== option.key)
+          : [...selected, option.key]
+      );
+    } else if (shortcutQuestion.type === "judge" && optionIndex < 2) {
+      event.preventDefault();
+      updateAnswer(shortcutQuestion.id, optionIndex === 0 ? "true" : "false");
+    }
+  };
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => shortcutRef.current(event);
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
   function updateAnswer(questionId: string, value: unknown) {
-    const next = { ...answers, [questionId]: value };
-    setAnswers(next);
+    setAnswers((prev) => ({ ...prev, [questionId]: value }));
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
       void apiRequest(`/api/practice/attempts/${attemptId}`, {
@@ -144,6 +237,22 @@ export function MockRunner({
         body: JSON.stringify({ answers: { [questionId]: value } }),
       });
     }, 700);
+
+    clearAdvanceTimer();
+    const target = questions[current];
+    if (!autoAdvance || !target || target.id !== questionId) return;
+    if (!isQuestionAnswered(target.type, value)) return;
+    if (target.type === "single" || target.type === "judge") {
+      advanceTimer.current = setTimeout(() => {
+        advanceTimer.current = null;
+        setCurrent((prev) => Math.min(questions.length - 1, prev + 1));
+      }, 300);
+    } else if (target.type === "multiple") {
+      advanceTimer.current = setTimeout(() => {
+        advanceTimer.current = null;
+        setCurrent((prev) => Math.min(questions.length - 1, prev + 1));
+      }, MULTIPLE_ADVANCE_DELAY);
+    }
   }
 
   async function favorite(questionId: string) {
@@ -189,6 +298,11 @@ export function MockRunner({
           <div className="text-sm text-muted-foreground">
             已答 {answeredCount}/{questions.length}
           </div>
+          <span className="hidden text-xs text-muted-foreground xl:inline">1-4 选项 · Enter 下一题</span>
+          <label className="hidden cursor-pointer items-center gap-1.5 text-xs text-muted-foreground sm:flex">
+            <Switch checked={autoAdvance} onCheckedChange={toggleAutoAdvance} />
+            答题后自动切换
+          </label>
           <div className="ml-auto flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => setCardOpen((value) => !value)} className="lg:hidden">
               <ListChecks /> 答题卡
@@ -229,7 +343,7 @@ export function MockRunner({
           )}
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <Button variant="outline" onClick={() => setCurrent((prev) => Math.max(0, prev - 1))} disabled={current === 0}>
+            <Button variant="outline" onClick={() => goTo(current - 1)} disabled={current === 0}>
               <ArrowLeft /> 上一题
             </Button>
             <Button
@@ -240,7 +354,7 @@ export function MockRunner({
               {marked[question?.id] ? "取消标记" : "标记本题"}
             </Button>
             <Button
-              onClick={() => setCurrent((prev) => Math.min(questions.length - 1, prev + 1))}
+              onClick={() => goTo(current + 1)}
               disabled={current >= questions.length - 1}
             >
               下一题 <ArrowRight />
@@ -256,7 +370,7 @@ export function MockRunner({
             marked={marked}
             current={current}
             onJump={(index) => {
-              setCurrent(index);
+              goTo(index);
               if (window.innerWidth < 1024) setCardOpen(false);
             }}
           />

@@ -26,6 +26,7 @@ import { AnswerCard } from "@/components/answer-card";
 import { ReportDialog } from "@/components/report-dialog";
 import { useExamFocusMode } from "@/components/exam-focus";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/form";
 import { Badge } from "@/components/ui/misc";
 import {
   AlertDialog,
@@ -37,6 +38,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/tabs";
+
+const AUTO_ADVANCE_KEY = "quizforge.exam.autoAdvance";
+
+/** 多选题最后一次选择后自动切换下一题的等待时间（毫秒） */
+const MULTIPLE_ADVANCE_DELAY = 5000;
 
 export function ExamRunner({
   examId,
@@ -73,8 +79,10 @@ export function ExamRunner({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenSupported, setFullscreenSupported] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
+  const [autoAdvance, setAutoAdvance] = useState(true);
   const submittedRef = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSwitchRef = useRef(0);
   const shortcutRef = useRef<(event: KeyboardEvent) => void>(() => {});
   const storageKey = `quizforge.exam.${examId}.answers`;
@@ -87,6 +95,7 @@ export function ExamRunner({
   const doSubmit = useCallback(
     async (auto = false) => {
       if (submittedRef.current) return;
+      clearAdvanceTimer();
       submittedRef.current = true;
       setSubmitting(true);
       const result = await apiRequest(`/api/exams/${examId}/submit`, {
@@ -229,6 +238,43 @@ export function ExamRunner({
     return () => window.removeEventListener("beforeunload", handler);
   }, []);
 
+  useEffect(() => {
+    try {
+      setAutoAdvance(window.localStorage.getItem(AUTO_ADVANCE_KEY) !== "0");
+    } catch {
+      // 本地存储不可用时使用默认值
+    }
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (advanceTimer.current) clearTimeout(advanceTimer.current);
+    },
+    []
+  );
+
+  function clearAdvanceTimer() {
+    if (advanceTimer.current) {
+      clearTimeout(advanceTimer.current);
+      advanceTimer.current = null;
+    }
+  }
+
+  function toggleAutoAdvance(value: boolean) {
+    setAutoAdvance(value);
+    try {
+      window.localStorage.setItem(AUTO_ADVANCE_KEY, value ? "1" : "0");
+    } catch {
+      // 本地存储不可用时仅在本次生效
+    }
+    if (!value) clearAdvanceTimer();
+  }
+
+  function goTo(index: number) {
+    clearAdvanceTimer();
+    setCurrent(Math.max(0, Math.min(questions.length - 1, index)));
+  }
+
   function updateAnswer(questionId: string, value: unknown) {
     setAnswers((prev) => {
       const next = { ...prev, [questionId]: value };
@@ -254,6 +300,22 @@ export function ExamRunner({
         }
       });
     }, 700);
+
+    clearAdvanceTimer();
+    const target = questions[current];
+    if (!autoAdvance || !target || target.id !== questionId) return;
+    if (!isQuestionAnswered(target.type, value)) return;
+    if (target.type === "single" || target.type === "judge") {
+      advanceTimer.current = setTimeout(() => {
+        advanceTimer.current = null;
+        setCurrent((prev) => Math.min(questions.length - 1, prev + 1));
+      }, 300);
+    } else if (target.type === "multiple") {
+      advanceTimer.current = setTimeout(() => {
+        advanceTimer.current = null;
+        setCurrent((prev) => Math.min(questions.length - 1, prev + 1));
+      }, MULTIPLE_ADVANCE_DELAY);
+    }
   }
 
   const shortcutQuestion = questions[current];
@@ -265,7 +327,7 @@ export function ExamRunner({
       if (event.target instanceof HTMLElement && event.target.closest("button, a, [role='button']")) return;
       if (current < questions.length - 1) {
         event.preventDefault();
-        setCurrent((prev) => Math.min(questions.length - 1, prev + 1));
+        goTo(current + 1);
       }
       return;
     }
@@ -363,6 +425,10 @@ export function ExamRunner({
           )}
           {switchCount > 0 && <Badge variant="warning">切屏 {switchCount} 次</Badge>}
           <span className="hidden text-xs text-muted-foreground xl:inline">1-4 选项 · Enter 下一题</span>
+          <label className="hidden cursor-pointer items-center gap-1.5 text-xs text-muted-foreground sm:flex">
+            <Switch checked={autoAdvance} onCheckedChange={toggleAutoAdvance} />
+            答题后自动切换
+          </label>
           <div className="ml-auto flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => setCardOpen((value) => !value)} className="lg:hidden">
               <ListChecks /> 答题卡
@@ -404,7 +470,7 @@ export function ExamRunner({
           )}
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <Button variant="outline" onClick={() => setCurrent((prev) => Math.max(0, prev - 1))} disabled={current === 0}>
+            <Button variant="outline" onClick={() => goTo(current - 1)} disabled={current === 0}>
               <ArrowLeft /> 上一题
             </Button>
             <Button
@@ -415,7 +481,7 @@ export function ExamRunner({
               {marked[question?.id] ? "取消标记" : "标记本题"}
             </Button>
             <Button
-              onClick={() => setCurrent((prev) => Math.min(questions.length - 1, prev + 1))}
+              onClick={() => goTo(current + 1)}
               disabled={current >= questions.length - 1}
             >
               下一题 <ArrowRight />
@@ -430,7 +496,7 @@ export function ExamRunner({
             answers={answers}
             marked={marked}
             current={current}
-            onJump={(index) => setCurrent(index)}
+            onJump={(index) => goTo(index)}
           />
         </aside>
       </div>
@@ -456,7 +522,7 @@ export function ExamRunner({
             marked={marked}
             current={current}
             onJump={(index) => {
-              setCurrent(index);
+              goTo(index);
               setCardOpen(false);
             }}
           />

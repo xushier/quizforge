@@ -2,8 +2,8 @@ import { requirePageStaff } from "@/lib/page";
 import { getAnalyticsOverview } from "@/lib/analytics";
 import { TYPE_LABELS, type QuestionType } from "@/lib/constants";
 import { Badge, PageHeader, StatCard } from "@/components/ui/misc";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DiscriminationFilter } from "./discrimination-filter";
 
 export const dynamic = "force-dynamic";
 
@@ -119,32 +119,11 @@ export default async function AdminAnalyticsPage({
       <Card className="mt-6">
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <CardTitle>试题区分度</CardTitle>
-          <form method="get" className="flex flex-wrap items-center gap-2">
-            <select
-              name="examId"
-              defaultValue={data.selectedExamId}
-              className="h-9 rounded-md border bg-background px-3 text-sm"
-            >
-              <option value="">选择考试</option>
-              {data.exams.map((exam) => (
-                <option key={exam.id} value={exam.id}>
-                  {exam.title}
-                </option>
-              ))}
-            </select>
-            <input
-              type="number"
-              name="minAnswered"
-              min={1}
-              max={50}
-              defaultValue={minAnswered}
-              className="h-9 w-20 rounded-md border bg-background px-3 text-sm"
-              title="最少作答数"
-            />
-            <Button type="submit" size="sm" variant="outline">
-              查看
-            </Button>
-          </form>
+          <DiscriminationFilter
+            exams={data.exams}
+            examId={data.selectedExamId || ""}
+            minAnswered={minAnswered}
+          />
         </CardHeader>
         <CardContent className="p-0">
           {data.discrimination.length === 0 ? (
