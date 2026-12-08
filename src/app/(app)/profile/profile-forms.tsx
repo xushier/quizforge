@@ -210,7 +210,7 @@ export function ProfileForms({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-sm font-medium">WebPush 通知</p>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-pretty text-xs text-muted-foreground">
                 {pushEnabled
                   ? "开启后，考试安排、交卷提醒等通知可直接推送到你的浏览器"
                   : "管理员尚未配置 VAPID 密钥，暂不可用"}

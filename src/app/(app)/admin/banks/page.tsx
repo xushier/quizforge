@@ -49,7 +49,7 @@ export default async function AdminBanksPage() {
             <Link
               key={bank.id}
               href={`/admin/banks/${bank.id}`}
-              className="group rounded-xl border bg-card p-5 shadow-sm transition-colors hover:border-primary/50"
+              className="group rounded-xl border bg-card p-5 shadow-1 transition-colors hover:border-primary/50"
             >
               <div className="flex items-start justify-between gap-2">
                 <h3 className="truncate text-base font-semibold group-hover:text-primary">{bank.name}</h3>

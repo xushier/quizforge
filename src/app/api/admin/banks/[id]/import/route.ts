@@ -18,7 +18,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!bank) return fail("题库不存在", 404);
   if (!(await canManageBank(auth.user, id))) return fail("没有该题库的管理权限", 403);
 
-  const form = await request.formData();
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch (error) {
+    console.error("[bank-import] formData failed", error);
+    return fail("文件上传失败，请重试或拆分文件后再导入");
+  }
   const file = form.get("file");
   if (!(file instanceof File)) return fail("请上传题库文件");
   if (file.size > MAX_SIZE) return fail("文件不能超过 30MB");
@@ -31,10 +37,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   if (drafts.length === 0) return fail("未解析到题目，请检查文件格式");
 
-  const existing = await prisma.question.findMany({
-    where: { bankId: id },
-    select: { id: true, type: true, answer: true, fingerprint: true },
-  });
+  let existing: { id: string; type: string; answer: string; fingerprint: string }[];
+  try {
+    existing = await prisma.question.findMany({
+      where: { bankId: id },
+      select: { id: true, type: true, answer: true, fingerprint: true },
+    });
+  } catch (error) {
+    console.error("[bank-import] existing query failed", error);
+    return fail("读取题库失败，请稍后重试", 500);
+  }
   const existingMap = new Map(existing.map((item) => [item.fingerprint, item]));
   const seen = new Set<string>();
 
@@ -87,15 +99,25 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     decisions?: Record<string, "new" | "old">;
   }>(request);
 
-  const drafts = Array.isArray(body.drafts) ? body.drafts.slice(0, 5000) : [];
+  const inputDrafts = Array.isArray(body.drafts) ? body.drafts : [];
+  if (inputDrafts.length > 5000) {
+    return fail(`单次最多导入 5000 道题，本次 ${inputDrafts.length} 道，请拆分文件后分批导入`);
+  }
+  const drafts = inputDrafts;
   if (drafts.length === 0) return fail("没有可导入的题目");
   const strategy = body.conflictStrategy || "old";
   const decisions = body.decisions || {};
 
-  const existing = await prisma.question.findMany({
-    where: { bankId: id },
-    select: { id: true, type: true, answer: true, fingerprint: true },
-  });
+  let existing: { id: string; type: string; answer: string; fingerprint: string }[];
+  try {
+    existing = await prisma.question.findMany({
+      where: { bankId: id },
+      select: { id: true, type: true, answer: true, fingerprint: true },
+    });
+  } catch (error) {
+    console.error("[bank-import] existing query failed", error);
+    return fail("读取题库失败，请稍后重试", 500);
+  }
   const existingMap = new Map(existing.map((item) => [item.fingerprint, item]));
 
   let created = 0;
@@ -175,14 +197,19 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     }
   }
 
-  await writeAudit({
-    user: auth.user,
-    action: "bank.import",
-    targetType: "bank",
-    targetId: id,
-    detail: `导入题目：新增 ${created}，覆盖 ${updated}，合并 ${merged}，无效 ${invalid}`,
-    request,
-  });
+  try {
+    await writeAudit({
+      user: auth.user,
+      action: "bank.import",
+      targetType: "bank",
+      targetId: id,
+      detail: `导入题目：新增 ${created}，覆盖 ${updated}，合并 ${merged}，无效 ${invalid}`,
+      request,
+    });
+  } catch (error) {
+    // 审计写入失败不影响已完成的导入结果
+    console.error("[bank-import] audit failed", error);
+  }
 
   return ok({ created, updated, merged, keptOld, invalid, errors });
 }

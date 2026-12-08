@@ -64,6 +64,7 @@ export function MockRunner({
   useExamFocusMode(antiCheat);
   const [answers, setAnswers] = useState<Record<string, unknown>>(initialAnswers);
   const [current, setCurrent] = useState(0);
+  const [direction, setDirection] = useState<"next" | "prev" | null>(null);
   const [marked, setMarked] = useState<Record<string, boolean>>({});
   const [favorites, setFavorites] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(questions.map((question) => [question.id, !!question.favorite]))
@@ -178,7 +179,9 @@ export function MockRunner({
 
   function goTo(index: number) {
     clearAdvanceTimer();
-    setCurrent(Math.max(0, Math.min(questions.length - 1, index)));
+    const target = Math.max(0, Math.min(questions.length - 1, index));
+    setDirection(target > current ? "next" : target < current ? "prev" : direction);
+    setCurrent(target);
   }
 
   const shortcutQuestion = questions[current];
@@ -245,11 +248,13 @@ export function MockRunner({
     if (target.type === "single" || target.type === "judge") {
       advanceTimer.current = setTimeout(() => {
         advanceTimer.current = null;
+        setDirection("next");
         setCurrent((prev) => Math.min(questions.length - 1, prev + 1));
       }, 300);
     } else if (target.type === "multiple") {
       advanceTimer.current = setTimeout(() => {
         advanceTimer.current = null;
+        setDirection("next");
         setCurrent((prev) => Math.min(questions.length - 1, prev + 1));
       }, MULTIPLE_ADVANCE_DELAY);
     }
@@ -329,17 +334,28 @@ export function MockRunner({
       <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
         <div>
           {question && (
-            <QuestionView
-              question={{ ...question, favorite: favorites[question.id] }}
-              index={current}
-              total={questions.length}
-              value={answers[question.id]}
-              onChange={(value) => updateAnswer(question.id, value)}
-              marked={marked[question.id]}
-              onToggleMark={() => setMarked((prev) => ({ ...prev, [question.id]: !prev[question.id] }))}
-              onToggleFavorite={() => void favorite(question.id)}
-              onReport={() => setReportId(question.id)}
-            />
+            <div
+              key={question.id}
+              className={
+                direction === "prev"
+                  ? "motion-safe:animate-question-in-prev"
+                  : direction === "next"
+                    ? "motion-safe:animate-question-in-next"
+                    : ""
+              }
+            >
+              <QuestionView
+                question={{ ...question, favorite: favorites[question.id] }}
+                index={current}
+                total={questions.length}
+                value={answers[question.id]}
+                onChange={(value) => updateAnswer(question.id, value)}
+                marked={marked[question.id]}
+                onToggleMark={() => setMarked((prev) => ({ ...prev, [question.id]: !prev[question.id] }))}
+                onToggleFavorite={() => void favorite(question.id)}
+                onReport={() => setReportId(question.id)}
+              />
+            </div>
           )}
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">

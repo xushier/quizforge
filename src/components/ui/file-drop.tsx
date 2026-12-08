@@ -34,6 +34,7 @@ export function FileDrop({ accept, disabled, onFile, className, children }: File
       tabIndex={disabled ? -1 : 0}
       aria-disabled={disabled}
       className={cn(
+        "transition-colors duration-fast ease-standard motion-reduce:transition-none",
         className,
         dragging && !disabled && "border-primary bg-primary/5 ring-2 ring-primary/20",
         disabled && "cursor-not-allowed opacity-70"

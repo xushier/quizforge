@@ -27,7 +27,12 @@
     --border: 220 14% 90%;
     --input: 220 14% 88%;
     --ring: 221 83% 53%;
-    --radius: 0.75rem;
+    --radius: 0.5rem;
+    --shadow-1: 0 1px 2px rgb(16 24 40 / 0.06);
+    --shadow-2: 0 8px 24px rgb(16 24 40 / 0.08);
+    --duration-fast: 120ms;
+    --duration-base: 180ms;
+    --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   }
 
   .dark {
@@ -164,4 +169,85 @@
 
 .ProseMirror:focus {
   outline: none;
+}
+
+@keyframes qf-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes qf-overlay-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes qf-dialog-in {
+  from { opacity: 0; scale: 0.96; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes qf-dialog-out {
+  from { opacity: 1; scale: 1; }
+  to { opacity: 0; scale: 0.96; }
+}
+@keyframes qf-sheet-in-left {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@keyframes qf-sheet-out-left {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+@keyframes qf-sheet-in-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes qf-sheet-out-right {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+@keyframes qf-question-in-next {
+  from { opacity: 0; transform: translateX(32px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes qf-question-in-prev {
+  from { opacity: 0; transform: translateX(-32px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes qf-page-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@layer utilities {
+  .animate-overlay-in {
+    animation: qf-overlay-in var(--duration-base) var(--ease-standard) both;
+  }
+  .animate-overlay-out {
+    animation: qf-overlay-out var(--duration-fast) var(--ease-standard) both;
+  }
+  .animate-dialog-in {
+    animation: qf-dialog-in var(--duration-base) var(--ease-standard) both;
+  }
+  .animate-dialog-out {
+    animation: qf-dialog-out var(--duration-fast) var(--ease-standard) both;
+  }
+  .animate-sheet-in-left {
+    animation: qf-sheet-in-left var(--duration-base) var(--ease-standard) both;
+  }
+  .animate-sheet-out-left {
+    animation: qf-sheet-out-left var(--duration-fast) var(--ease-standard) both;
+  }
+  .animate-sheet-in-right {
+    animation: qf-sheet-in-right var(--duration-base) var(--ease-standard) both;
+  }
+  .animate-sheet-out-right {
+    animation: qf-sheet-out-right var(--duration-fast) var(--ease-standard) both;
+  }
+  .animate-question-in-next {
+    animation: qf-question-in-next 240ms var(--ease-standard) both;
+  }
+  .animate-question-in-prev {
+    animation: qf-question-in-prev 240ms var(--ease-standard) both;
+  }
+  .animate-page-in {
+    animation: qf-page-in var(--duration-base) var(--ease-standard) both;
+  }
 }

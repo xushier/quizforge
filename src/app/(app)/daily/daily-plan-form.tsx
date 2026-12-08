@@ -7,7 +7,7 @@ import { CalendarCheck, Flame, Play, Save } from "lucide-react";
 import { QUESTION_TYPES, TYPE_LABELS } from "@/lib/constants";
 import { apiRequest } from "@/lib/client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/form";
+import { Checkbox, Input } from "@/components/ui/form";
 import { Badge } from "@/components/ui/misc";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -80,13 +80,11 @@ export function DailyPlanForm({
                 {banks.map((bank) => (
                   <label
                     key={bank.id}
-                    className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm hover:bg-accent/40"
+                    className="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm hover:bg-accent/40"
                   >
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-primary"
+                    <Checkbox
                       checked={bankIds.includes(bank.id)}
-                      onChange={() => setBankIds((prev) => toggle(prev, bank.id))}
+                      onCheckedChange={() => setBankIds((prev) => toggle(prev, bank.id))}
                     />
                     <span className="truncate">{bank.name}</span>
                   </label>
@@ -102,13 +100,11 @@ export function DailyPlanForm({
               {QUESTION_TYPES.map((type) => (
                 <label
                   key={type}
-                  className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm hover:bg-accent/40"
+                  className="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-sm hover:bg-accent/40"
                 >
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 accent-primary"
+                  <Checkbox
                     checked={types.includes(type)}
-                    onChange={() => setTypes((prev) => toggle(prev, type))}
+                    onCheckedChange={() => setTypes((prev) => toggle(prev, type))}
                   />
                   {TYPE_LABELS[type]}
                 </label>
@@ -130,11 +126,9 @@ export function DailyPlanForm({
               />
             </div>
             <label className="flex cursor-pointer items-center gap-2 pb-2 text-sm">
-              <input
-                type="checkbox"
-                className="h-4 w-4 accent-primary"
+              <Checkbox
                 checked={enabled}
-                onChange={(event) => setEnabled(event.target.checked)}
+                onCheckedChange={(checked) => setEnabled(checked === true)}
               />
               启用每日一练
             </label>

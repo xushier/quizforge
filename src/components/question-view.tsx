@@ -121,7 +121,7 @@ export function QuestionView({
   }, [correctAnswer, displayKeyMap, question.optionOrder]);
 
   return (
-    <div className="rounded-xl border bg-card p-5 shadow-sm">
+    <div className="rounded-xl border bg-card p-5 shadow-1">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="text-xs font-semibold text-muted-foreground">
           第 {index + 1} 题{total ? ` / ${total}` : ""}
@@ -186,7 +186,7 @@ export function QuestionView({
                 disabled={disabled}
                 onClick={() => onChange?.(option.key)}
                 className={cn(
-                  "flex w-full items-start gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-colors",
+                  "flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors duration-fast ease-standard motion-reduce:transition-none",
                   selected ? "border-primary bg-primary/5" : "hover:bg-accent/60",
                   isAnswer && "border-emerald-500 bg-emerald-500/10",
                   disabled && "cursor-default"
@@ -227,7 +227,7 @@ export function QuestionView({
                   );
                 }}
                 className={cn(
-                  "flex w-full items-start gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-colors",
+                  "flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors duration-fast ease-standard motion-reduce:transition-none",
                   selected ? "border-primary bg-primary/5" : "hover:bg-accent/60",
                   isAnswer && "border-emerald-500 bg-emerald-500/10",
                   disabled && "cursor-default"
@@ -261,7 +261,7 @@ export function QuestionView({
                   disabled={disabled}
                   onClick={() => onChange?.(item.value)}
                   className={cn(
-                    "flex flex-1 items-center justify-center gap-2 rounded-lg border px-4 py-3 text-sm font-medium transition-colors",
+                    "flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors duration-fast ease-standard motion-reduce:transition-none",
                     selected ? "border-primary bg-primary/5 text-primary" : "hover:bg-accent/60",
                     isAnswer && "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
                     disabled && "cursor-default"

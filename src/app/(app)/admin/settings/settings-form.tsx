@@ -74,10 +74,35 @@ export function SettingsForm({
   const [logoBusy, setLogoBusy] = useState(false);
   const [vapidBusy, setVapidBusy] = useState(false);
   const [vapidConfirm, setVapidConfirm] = useState(false);
+  const [modelOptions, setModelOptions] = useState<string[]>([]);
+  const [modelsBusy, setModelsBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   function update(key: string, value: string) {
     setValues((prev) => ({ ...prev, [key]: value }));
+    if (key === "ai.provider" || key === "ai.baseUrl" || key === "ai.apiKey") {
+      setModelOptions([]);
+    }
+  }
+
+  async function loadModels() {
+    setModelsBusy(true);
+    const result = await apiRequest<{ models?: string[] }>("/api/admin/settings/ai-models", {
+      method: "POST",
+      body: JSON.stringify({
+        provider: values["ai.provider"],
+        baseUrl: values["ai.baseUrl"],
+        apiKey: values["ai.apiKey"],
+      }),
+    });
+    setModelsBusy(false);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    const models = result.data.models || [];
+    setModelOptions(models);
+    toast.success(`已读取 ${models.length} 个可用模型`);
   }
 
   async function saveSection(name: string, keys: string[]) {
@@ -567,12 +592,38 @@ export function SettingsForm({
                 />
               </div>
               <div className="space-y-2">
-                <Label>模型名称</Label>
+                <div className="flex items-center justify-between">
+                  <Label>模型名称</Label>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0 text-xs"
+                    onClick={() => void loadModels()}
+                    disabled={modelsBusy}
+                  >
+                    {modelsBusy && <Loader2 className="h-3 w-3 animate-spin" />} 从接口读取
+                  </Button>
+                </div>
                 <Input
                   value={values["ai.model"] || ""}
                   onChange={(event) => update("ai.model", event.target.value)}
                   placeholder="deepseek-chat"
                 />
+                {modelOptions.length > 0 && (
+                  <Select
+                    value=""
+                    onChange={(event) => {
+                      if (event.target.value) update("ai.model", event.target.value);
+                    }}
+                  >
+                    <option value="">从已读取列表选择模型…</option>
+                    {modelOptions.map((model) => (
+                      <option key={model} value={model}>
+                        {model}
+                      </option>
+                    ))}
+                  </Select>
+                )}
               </div>
             </div>
 
@@ -584,6 +635,21 @@ export function SettingsForm({
                   onChange={(event) => update("ai.visionModel", event.target.value)}
                   placeholder="留空则使用上方模型"
                 />
+                {modelOptions.length > 0 && (
+                  <Select
+                    value=""
+                    onChange={(event) => {
+                      if (event.target.value) update("ai.visionModel", event.target.value);
+                    }}
+                  >
+                    <option value="">从已读取列表选择视觉模型…</option>
+                    {modelOptions.map((model) => (
+                      <option key={model} value={model}>
+                        {model}
+                      </option>
+                    ))}
+                  </Select>
+                )}
               </div>
               <div className="space-y-2">
                 <Label>Temperature</Label>

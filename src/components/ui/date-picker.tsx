@@ -96,7 +96,7 @@ function CalendarPanel({
               type="button"
               onClick={() => onSelect(key)}
               className={cn(
-                "flex h-8 w-8 items-center justify-center rounded-lg text-sm transition-colors",
+                "flex h-8 w-8 items-center justify-center rounded-lg text-sm transition-colors duration-fast ease-standard motion-reduce:transition-none",
                 isSelected
                   ? "bg-primary font-medium text-primary-foreground hover:bg-primary"
                   : "hover:bg-accent hover:text-accent-foreground",
@@ -161,7 +161,7 @@ export function DateTimePicker({
           id={id}
           disabled={disabled}
           className={cn(
-            "field-focus flex h-10 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-left text-sm shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+            "field-focus flex h-10 w-full items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-left text-sm shadow-1 transition-colors duration-fast ease-standard disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
             !value && "text-muted-foreground",
             className
           )}

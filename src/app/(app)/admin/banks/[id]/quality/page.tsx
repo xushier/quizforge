@@ -46,7 +46,7 @@ export default async function BankQualityPage({ params }: { params: Promise<{ id
           <CardContent className="flex items-center gap-3 p-4">
             <ShieldCheck className="h-8 w-8 text-primary" />
             <div>
-              <p className="text-2xl font-bold">{report.total}</p>
+              <p className="text-2xl font-semibold tabular-nums">{report.total}</p>
               <p className="text-xs text-muted-foreground">题库总题数</p>
             </div>
           </CardContent>
@@ -60,7 +60,7 @@ export default async function BankQualityPage({ params }: { params: Promise<{ id
                 <CheckCircle2 className="h-8 w-8 text-emerald-500" />
               )}
               <div>
-                <p className="text-2xl font-bold">{report.summary[kind]}</p>
+                <p className="text-2xl font-semibold tabular-nums">{report.summary[kind]}</p>
                 <p className="text-xs text-muted-foreground">{KIND_LABELS[kind]}</p>
               </div>
             </CardContent>

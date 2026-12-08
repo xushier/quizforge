@@ -46,7 +46,7 @@ export function AnswerCard({
                   type="button"
                   onClick={() => onJump(index)}
                   className={cn(
-                    "relative flex h-8 items-center justify-center rounded-md border text-xs font-medium transition-colors",
+                    "relative flex h-8 items-center justify-center rounded-md border text-xs font-medium transition-colors duration-fast ease-standard motion-reduce:transition-none",
                     answered
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border bg-background text-muted-foreground hover:bg-accent",

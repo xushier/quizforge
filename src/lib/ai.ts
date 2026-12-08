@@ -1,4 +1,4 @@
-import type { AIConfig } from "./settings";
+import { INLINE_ANSWER_RULES, type AIConfig } from "./settings";
 import type { AnalysisSource, ImportDraft } from "./types";
 import { normalizeAIDraft } from "./import-parse";
 import { splitQuestionBlocks } from "./file-text";
@@ -13,6 +13,11 @@ function joinUrl(base: string, path: string) {
   const trimmed = base.replace(/\/+$/, "");
   if (trimmed.endsWith(path)) return trimmed;
   return `${trimmed}${path}`;
+}
+
+function withInlineAnswerRules(prompt: string) {
+  if (prompt.includes("题干内嵌答案处理")) return prompt;
+  return `${prompt}\n\n${INLINE_ANSWER_RULES}\n\n仅输出 JSON，不要输出任何解释或 Markdown 代码块标记。`;
 }
 
 async function callAI(
@@ -242,7 +247,7 @@ export async function extractQuestionsWithAI(
     const model = config.visionModel || config.model;
     const response = await callAI(
       config,
-      config.extractPrompt,
+      withInlineAnswerRules(config.extractPrompt),
       [
         { type: "text", text: "请识别并提取这张图片中的全部题目，按要求输出 JSON。" },
         { type: "image", data: input.imageBase64, mimeType: input.imageMime },
@@ -280,7 +285,7 @@ export async function extractQuestionsWithAI(
       const localDrafts: ImportDraft[] = [];
       const localWarnings: string[] = [];
       try {
-        const response = await callAI(config, config.extractPrompt, [{ type: "text", text: prompt }]);
+        const response = await callAI(config, withInlineAnswerRules(config.extractPrompt), [{ type: "text", text: prompt }]);
         collectQuestions(response, localDrafts, localWarnings);
         collected[index] = { drafts: localDrafts, warnings: localWarnings };
         successCount++;
@@ -456,7 +461,7 @@ ${topic ? `命题主题：${topic}。\n` : ""}要求：
 5. 每道题提供简洁解析 analysis；不要输出与题目无关的内容。
 6. 严格只输出 JSON：{"questions":[{"type":"single","content":"题干","options":[{"key":"A","text":"选项"}],"answer":"A","analysis":"解析","difficulty":1,"tags":["标签"]}]}`;
 
-  const response = await callAI(config, config.extractPrompt, [{ type: "text", text: prompt }], {
+  const response = await callAI(config, withInlineAnswerRules(config.extractPrompt), [{ type: "text", text: prompt }], {
     maxTokens: 4096,
   });
   const drafts: ImportDraft[] = [];

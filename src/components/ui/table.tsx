@@ -24,7 +24,7 @@ function TableFooter({ className, ...props }: React.HTMLAttributes<HTMLTableSect
 function TableRow({ className, ...props }: React.HTMLAttributes<HTMLTableRowElement>) {
   return (
     <tr
-      className={cn("border-b transition-colors hover:bg-muted/40 data-[state=selected]:bg-muted", className)}
+      className={cn("border-b transition-colors duration-fast ease-standard hover:bg-muted/40 data-[state=selected]:bg-muted motion-reduce:transition-none", className)}
       {...props}
     />
   );

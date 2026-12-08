@@ -55,6 +55,7 @@ export function PracticeRunner({
   const loadingMoreRef = useRef(false);
   const [answers, setAnswers] = useState<Record<string, unknown>>(initialAnswers);
   const [current, setCurrent] = useState(0);
+  const [direction, setDirection] = useState<"next" | "prev" | null>(null);
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [grades, setGrades] = useState<Record<string, GradeResponse>>({});
   const [favorites, setFavorites] = useState<Record<string, boolean>>(() =>
@@ -129,13 +130,16 @@ export function PracticeRunner({
 
   function goTo(index: number) {
     clearAdvanceTimer();
-    setCurrent(Math.max(0, Math.min(totalQuestions - 1, index)));
+    const target = Math.max(0, Math.min(totalQuestions - 1, index));
+    setDirection(target > current ? "next" : target < current ? "prev" : direction);
+    setCurrent(target);
   }
 
   async function advanceNext() {
     clearAdvanceTimer();
     const next = current + 1;
     if (next >= totalQuestions) return;
+    setDirection("next");
     if (next < questionsRef.current.length) {
       setCurrent(next);
       return;
@@ -337,7 +341,7 @@ export function PracticeRunner({
         title={`普通练习 · ${bankName}`}
         description={`共 ${totalQuestions} 道题，已加载 ${questions.length} 道，已作答 ${answeredCount} 道`}
         actions={
-          <label className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+          <label className="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm">
             <Switch checked={autoAdvance} onCheckedChange={toggleAutoAdvance} />
             <span className="whitespace-nowrap">答题后自动切换</span>
           </label>
@@ -351,26 +355,37 @@ export function PracticeRunner({
       </p>
 
       {question && (
-        <QuestionView
-          question={{
-            ...question,
-            favorite: favorites[question.id],
-            analysis: aiAnalyses[question.id] ?? question.analysis,
-            analysisSources: aiAnalyses[question.id] ? aiSources[question.id] : question.analysisSources,
-          }}
-          index={current}
-          total={totalQuestions}
-          value={answers[question.id]}
-          onChange={(value) => updateAnswer(question.id, value)}
-          reveal={!!revealed[question.id]}
-          onToggleFavorite={() => void favorite(question.id)}
-          onReport={() => setReportId(question.id)}
-          result={
-            grade
-              ? { correct: grade.correct, correctAnswer: grade.correctAnswer }
-              : null
+        <div
+          key={question.id}
+          className={
+            direction === "prev"
+              ? "motion-safe:animate-question-in-prev"
+              : direction === "next"
+                ? "motion-safe:animate-question-in-next"
+                : ""
           }
-        />
+        >
+          <QuestionView
+            question={{
+              ...question,
+              favorite: favorites[question.id],
+              analysis: aiAnalyses[question.id] ?? question.analysis,
+              analysisSources: aiAnalyses[question.id] ? aiSources[question.id] : question.analysisSources,
+            }}
+            index={current}
+            total={totalQuestions}
+            value={answers[question.id]}
+            onChange={(value) => updateAnswer(question.id, value)}
+            reveal={!!revealed[question.id]}
+            onToggleFavorite={() => void favorite(question.id)}
+            onReport={() => setReportId(question.id)}
+            result={
+              grade
+                ? { correct: grade.correct, correctAnswer: grade.correctAnswer }
+                : null
+            }
+          />
+        </div>
       )}
 
       {question && mode === "practice" && aiAnalysisEnabled && (

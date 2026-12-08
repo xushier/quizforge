@@ -15,7 +15,8 @@ export default async function NotificationsPage() {
 
   return (
     <div>
-      <PageHeader title="通知中心" description="查看考试通知、交卷提醒、纠错处理结果与系统公告" />
+      <PageHeader
+        title="通知中心" description="查看考试通知、交卷提醒、纠错处理结果与系统公告" />
       <NotificationList
         items={items.map((item) => ({
           id: item.id,

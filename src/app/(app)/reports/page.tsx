@@ -16,7 +16,8 @@ export default async function MyReportsPage() {
 
   return (
     <div>
-      <PageHeader title="我的纠错反馈" description="查看你提交的题目纠错及管理员处理进度" />
+      <PageHeader
+        title="我的纠错反馈" description="查看你提交的题目纠错及管理员处理进度" />
       {reports.length === 0 ? (
         <EmptyState
           icon={<span className="text-2xl">✓</span>}
@@ -26,7 +27,7 @@ export default async function MyReportsPage() {
       ) : (
         <div className="space-y-3">
           {reports.map((report) => (
-            <div key={report.id} className="rounded-xl border bg-card p-4 shadow-sm">
+            <div key={report.id} className="rounded-xl border bg-card p-4 shadow-1">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="outline">
                   {TYPE_LABELS[report.question.type as QuestionType] || report.question.type}

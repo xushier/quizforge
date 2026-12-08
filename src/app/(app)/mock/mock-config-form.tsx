@@ -303,7 +303,7 @@ export function MockConfigForm({
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">当前总分</span>
-                  <span className="text-lg font-bold text-primary">{totalScore} 分</span>
+                  <span className="text-lg font-semibold tabular-nums text-primary">{totalScore} 分</span>
                 </div>
                 {Math.abs(totalScore - targetTotal) > 0.001 && (
                   <p className="pt-1 text-xs text-amber-600 dark:text-amber-400">

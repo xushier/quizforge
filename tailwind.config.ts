@@ -60,6 +60,17 @@ const config: Config = {
         xl: "calc(var(--radius) + 4px)",
         "2xl": "calc(var(--radius) + 8px)",
       },
+      boxShadow: {
+        "1": "var(--shadow-1)",
+        "2": "var(--shadow-2)",
+      },
+      transitionDuration: {
+        fast: "var(--duration-fast)",
+        base: "var(--duration-base)",
+      },
+      transitionTimingFunction: {
+        standard: "var(--ease-standard)",
+      },
       keyframes: {
         "accordion-down": {
           from: { height: "0" },

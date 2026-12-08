@@ -90,7 +90,7 @@ export function NotificationList({ items }: { items: NotificationItem[] }) {
             <div
               key={item.id}
               className={cn(
-                "rounded-xl border bg-card p-4 shadow-sm transition-colors",
+                "rounded-xl border bg-card p-4 shadow-1 transition-colors duration-fast motion-reduce:transition-none",
                 !item.readAt && "border-primary/40 bg-primary/[0.03]"
               )}
             >

@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Pencil, Plus, Search, Trash2, UserPlus, Users } from "lucide-react";
+import { Copy, FileSpreadsheet, Loader2, Pencil, Plus, Search, Trash2, Upload, UserPlus, Users } from "lucide-react";
 import { apiRequest } from "@/lib/client";
 import { Button } from "@/components/ui/button";
-import { Checkbox, Input, Label, Select } from "@/components/ui/form";
+import { Checkbox, Input, Label, Select, Textarea } from "@/components/ui/form";
 import { Badge } from "@/components/ui/misc";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/ui/confirm";
 
@@ -30,6 +31,15 @@ interface UserItem {
   groupName: string | null;
   createdAt: string;
   lastLoginAt: string | null;
+}
+
+interface BulkResult {
+  total: number;
+  created: number;
+  skipped: number;
+  failed: number;
+  errors: string[];
+  credentials: Array<{ username: string; password: string }>;
 }
 
 export function UserManagement({
@@ -66,6 +76,14 @@ export function UserManagement({
     status: "active",
   });
   const [groupForm, setGroupForm] = useState({ name: "", description: "" });
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkText, setBulkText] = useState("");
+  const [bulkFile, setBulkFile] = useState<File | null>(null);
+  const [bulkPassword, setBulkPassword] = useState("");
+  const [bulkRole, setBulkRole] = useState("user");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkResult, setBulkResult] = useState<BulkResult | null>(null);
+  const bulkFileRef = useRef<HTMLInputElement>(null);
 
   const filteredUsers = users.filter(
     (user) =>
@@ -135,6 +153,57 @@ export function UserManagement({
     router.refresh();
   }
 
+  function openBulkImport() {
+    setBulkText("");
+    setBulkFile(null);
+    setBulkPassword("");
+    setBulkRole("user");
+    setBulkResult(null);
+    setBulkOpen(true);
+  }
+
+  async function submitBulkImport() {
+    if (!bulkFile && !bulkText.trim()) {
+      toast.error("请选择表格文件或粘贴用户数据");
+      return;
+    }
+    setBulkBusy(true);
+    const form = new FormData();
+    if (bulkFile) form.append("file", bulkFile);
+    if (bulkText.trim()) form.append("text", bulkText);
+    form.append("defaultPassword", bulkPassword);
+    form.append("defaultRole", bulkRole);
+    const result = await apiRequest<BulkResult>("/api/admin/users/bulk", {
+      method: "POST",
+      body: form,
+    });
+    setBulkBusy(false);
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    setBulkResult(result.data);
+    if (result.data.created > 0) {
+      toast.success(`成功创建 ${result.data.created} 个用户`);
+      router.refresh();
+    } else {
+      toast.error(result.data.errors[0] || "没有创建新用户");
+    }
+  }
+
+  async function copyBulkCredentials() {
+    if (!bulkResult) return;
+    const content = ["用户名,密码"]
+      .concat(bulkResult.credentials.map((item) => `${item.username},${item.password}`))
+      .join("\n");
+    try {
+      await navigator.clipboard.writeText(content);
+      toast.success("账号密码已复制");
+    } catch {
+      toast.error("复制失败，请手动选择复制");
+    }
+  }
+
   async function removeUser() {
     if (!deleteUser) return;
     setLoading(true);
@@ -193,25 +262,29 @@ export function UserManagement({
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg border p-1">
-          <Button variant={tab === "users" ? "default" : "ghost"} size="sm" onClick={() => setTab("users")}>
-            <Users /> 用户管理
-          </Button>
-          <Button variant={tab === "groups" ? "default" : "ghost"} size="sm" onClick={() => setTab("groups")}>
-            分组管理
-          </Button>
+      <Tabs value={tab} onValueChange={(value) => setTab(value as "users" | "groups")}>
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <TabsList>
+            <TabsTrigger value="users">
+              <Users className="mr-1.5 h-4 w-4" /> 用户管理
+            </TabsTrigger>
+            <TabsTrigger value="groups">分组管理</TabsTrigger>
+          </TabsList>
+          {tab === "users" ? (
+            <div className="ml-auto flex flex-wrap gap-2">
+              <Button variant="outline" onClick={openBulkImport}>
+                <Upload /> 批量导入
+              </Button>
+              <Button onClick={openCreateUser}>
+                <UserPlus /> 新建用户
+              </Button>
+            </div>
+          ) : (
+            <Button className="ml-auto" onClick={openCreateGroup}>
+              <Plus /> 新建分组
+            </Button>
+          )}
         </div>
-        {tab === "users" ? (
-          <Button className="ml-auto" onClick={openCreateUser}>
-            <UserPlus /> 新建用户
-          </Button>
-        ) : (
-          <Button className="ml-auto" onClick={openCreateGroup}>
-            <Plus /> 新建分组
-          </Button>
-        )}
-      </div>
 
       {tab === "users" ? (
         <>
@@ -342,6 +415,8 @@ export function UserManagement({
         </div>
       )}
 
+      </Tabs>
+
       <Dialog open={userDialog.open} onOpenChange={(open) => setUserDialog({ open, user: userDialog.user })}>
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -427,6 +502,160 @@ export function UserManagement({
             <Button onClick={() => void saveUser()} disabled={loading}>
               保存
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>批量导入用户</DialogTitle>
+          </DialogHeader>
+
+          {bulkResult ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-lg border p-3">
+                  <p className="text-2xl font-semibold">{bulkResult.created}</p>
+                  <p className="text-xs text-muted-foreground">成功创建</p>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <p className="text-2xl font-semibold text-muted-foreground">{bulkResult.skipped}</p>
+                  <p className="text-xs text-muted-foreground">已存在跳过</p>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <p className={`text-2xl font-semibold ${bulkResult.failed > 0 ? "text-destructive" : "text-muted-foreground"}`}>
+                    {bulkResult.failed}
+                  </p>
+                  <p className="text-xs text-muted-foreground">失败</p>
+                </div>
+              </div>
+
+              {bulkResult.errors.length > 0 && (
+                <div className="max-h-32 space-y-1 overflow-y-auto rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
+                  {bulkResult.errors.map((error, index) => (
+                    <p key={index}>{error}</p>
+                  ))}
+                </div>
+              )}
+
+              {bulkResult.credentials.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label>账号与密码</Label>
+                    <Button variant="ghost" size="sm" onClick={() => void copyBulkCredentials()}>
+                      <Copy className="h-4 w-4" /> 复制
+                    </Button>
+                  </div>
+                  <Textarea
+                    readOnly
+                    rows={Math.min(10, bulkResult.credentials.length + 1)}
+                    className="font-mono text-xs"
+                    value={["用户名,密码"]
+                      .concat(bulkResult.credentials.map((item) => `${item.username},${item.password}`))
+                      .join("\n")}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    请及时复制并分发给用户；未填写密码的账号使用统一临时密码。
+                  </p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-dashed p-3 text-xs leading-5 text-muted-foreground">
+                支持 Excel（.xlsx）、CSV、TXT 或直接粘贴。列顺序：用户名、姓名、密码、角色、邮箱；首行可带表头。
+                密码留空时使用下方默认密码；角色可填 user / bank_admin / admin。
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" variant="outline" onClick={() => bulkFileRef.current?.click()}>
+                  <FileSpreadsheet /> {bulkFile ? bulkFile.name : "选择表格文件"}
+                </Button>
+                {bulkFile && (
+                  <Button variant="ghost" onClick={() => setBulkFile(null)}>
+                    移除文件
+                  </Button>
+                )}
+                <input
+                  ref={bulkFileRef}
+                  type="file"
+                  accept=".xlsx,.csv,.txt"
+                  className="hidden"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) {
+                      setBulkFile(file);
+                      setBulkText("");
+                    }
+                    event.target.value = "";
+                  }}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>或粘贴文本</Label>
+                <Textarea
+                  rows={6}
+                  value={bulkText}
+                  disabled={!!bulkFile}
+                  onChange={(event) => {
+                    setBulkFile(null);
+                    setBulkText(event.target.value);
+                  }}
+                  placeholder={"zhangsan,张三,123456,user,zhangsan@example.com\nlisi,李四,,bank_admin"}
+                  className="font-mono text-xs"
+                />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label>默认密码（可选）</Label>
+                  <Input
+                    type="text"
+                    value={bulkPassword}
+                    onChange={(event) => setBulkPassword(event.target.value)}
+                    placeholder="留空则自动生成统一临时密码"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>默认角色</Label>
+                  <Select value={bulkRole} onChange={(event) => setBulkRole(event.target.value)}>
+                    <option value="user">普通用户</option>
+                    <option value="bank_admin">题库管理员</option>
+                    <option value="admin">超级管理员</option>
+                  </Select>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            {bulkResult ? (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setBulkResult(null);
+                    setBulkFile(null);
+                    setBulkText("");
+                    setBulkPassword("");
+                  }}
+                >
+                  继续导入
+                </Button>
+                <Button onClick={() => setBulkOpen(false)}>关闭</Button>
+              </>
+            ) : (
+              <>
+                <Button variant="outline" onClick={() => setBulkOpen(false)}>
+                  取消
+                </Button>
+                <Button onClick={() => void submitBulkImport()} disabled={bulkBusy}>
+                  {bulkBusy ? <Loader2 className="animate-spin" /> : <Upload />} 开始导入
+                </Button>
+              </>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

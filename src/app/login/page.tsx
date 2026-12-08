@@ -34,7 +34,7 @@ export default async function LoginPage() {
           </div>
 
           <div className="space-y-6 py-10">
-            <h2 className="text-3xl font-bold leading-snug">
+            <h2 className="text-3xl font-semibold leading-snug">
               让每一次学习与考试
               <br />
               都更高效、更可靠
@@ -72,7 +72,7 @@ export default async function LoginPage() {
               <p className="text-xs text-muted-foreground">{site.subtitle}</p>
             </div>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">登录</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">登录</h1>
           <LoginForm />
           <p className="mt-8 text-center text-xs text-muted-foreground">作者：段松博</p>
         </div>

@@ -8,7 +8,7 @@ import { QUESTION_TYPES, TYPE_LABELS } from "@/lib/constants";
 import { apiRequest } from "@/lib/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Select } from "@/components/ui/form";
+import { Checkbox, Input, Select } from "@/components/ui/form";
 import { Badge } from "@/components/ui/misc";
 
 export function GenerateQuestionsForm({ bankId, aiReady }: { bankId: string; aiReady: boolean }) {
@@ -133,14 +133,9 @@ export function GenerateQuestionsForm({ bankId, aiReady }: { bankId: string; aiR
             {QUESTION_TYPES.map((type) => (
               <label
                 key={type}
-                className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm hover:bg-accent/40"
+                className="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-sm hover:bg-accent/40"
               >
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-primary"
-                  checked={types.includes(type)}
-                  onChange={() => toggleType(type)}
-                />
+                <Checkbox checked={types.includes(type)} onCheckedChange={() => toggleType(type)} />
                 {TYPE_LABELS[type]}
               </label>
             ))}

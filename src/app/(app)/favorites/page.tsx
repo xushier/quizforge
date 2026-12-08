@@ -15,7 +15,8 @@ export default async function FavoritesPage() {
 
   return (
     <div>
-      <PageHeader title="我的收藏" description="收藏的题目会集中显示在这里，方便随时复习" />
+      <PageHeader
+        title="我的收藏" description="收藏的题目会集中显示在这里，方便随时复习" />
       <FavoritesList
         items={items.map((item) => ({
           id: item.id,

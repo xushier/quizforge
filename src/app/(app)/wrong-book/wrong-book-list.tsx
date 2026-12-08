@@ -150,7 +150,7 @@ export function WrongBookList({ items, masteryStreak }: { items: WrongItem[]; ma
               key={item.id}
               type="button"
               onClick={() => openDetail(item)}
-              className="w-full rounded-xl border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent/40"
+              className="w-full rounded-xl border bg-card p-4 text-left shadow-1 transition-colors duration-fast hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="outline">{TYPE_LABELS[item.type as QuestionType] || item.type}</Badge>

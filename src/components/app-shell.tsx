@@ -2,14 +2,12 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { toast } from "sonner";
 import {
   BarChart3,
   Bell,
   CalendarCheck,
-  ChevronLeft,
-  ChevronRight,
   ClipboardList,
   FileCheck2,
   Flag,
@@ -19,6 +17,8 @@ import {
   LogOut,
   Menu,
   NotebookPen,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
   Star,
   Users,
@@ -85,6 +85,132 @@ function isActive(pathname: string, item: NavItem) {
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+
+const USER_PAGE_LABELS: Record<string, string> = {
+  dashboard: "工作台",
+  banks: "题库练习",
+  exams: "考试中心",
+  daily: "每日一练",
+  "wrong-book": "错题本",
+  favorites: "我的收藏",
+  notifications: "通知中心",
+  mock: "模拟考试",
+  reports: "我的纠错反馈",
+  profile: "个人设置",
+  about: "关于系统",
+};
+
+const ADMIN_PAGE_LABELS: Record<string, string> = {
+  banks: "题库管理",
+  exams: "考试管理",
+  analytics: "学情分析",
+  users: "用户与分组",
+  reports: "题库纠错",
+  notifications: "通知配置",
+  settings: "系统设置",
+  audit: "审计日志",
+};
+
+const ADMIN_BANK_SUB_LABELS: Record<string, string> = {
+  access: "题库授权",
+  ai: "AI 提取",
+  documents: "知识库",
+  import: "导入题目",
+  quality: "题目质检",
+};
+
+type Crumb = { label: string; href?: string };
+
+function buildCrumbs(pathname: string): Crumb[] {
+  const parts = pathname.split("/").filter(Boolean);
+  if (parts.length === 0) return [];
+
+  if (parts[0] === "admin") {
+    const crumbs: Crumb[] = [{ label: "管理后台", href: "/admin" }];
+    if (parts[1] === "banks") {
+      crumbs.push({ label: "题库管理", href: "/admin/banks" });
+      if (parts[2]) {
+        crumbs.push({ label: "题库详情", href: `/admin/banks/${parts[2]}` });
+        if (parts[3]) {
+          crumbs.push({ label: ADMIN_BANK_SUB_LABELS[parts[3]] || "详情" });
+        }
+      }
+    } else if (parts[1] === "exams") {
+      crumbs.push({ label: "考试管理", href: "/admin/exams" });
+      if (parts[2]) crumbs.push({ label: "考试详情", href: `/admin/exams/${parts[2]}` });
+    } else if (parts[1]) {
+      crumbs.push({ label: ADMIN_PAGE_LABELS[parts[1]] || "管理" });
+    }
+    return crumbs;
+  }
+
+  if (parts[0] === "banks") {
+    const crumbs: Crumb[] = [{ label: "题库练习", href: "/banks" }];
+    if (parts[1]) crumbs.push({ label: "题库详情" });
+    return crumbs;
+  }
+
+  if (parts[0] === "exams") {
+    const crumbs: Crumb[] = [{ label: "考试中心", href: "/exams" }];
+    if (parts[1]) {
+      crumbs.push({ label: "考试详情", href: `/exams/${parts[1]}` });
+      if (parts[2] === "take") crumbs.push({ label: "答题" });
+      if (parts[2] === "result") crumbs.push({ label: "成绩" });
+    }
+    return crumbs;
+  }
+
+  if (parts[0] === "practice") {
+    const crumbs: Crumb[] = [{ label: "练习" }];
+    if (parts[1] === "session") crumbs.push({ label: "答题" });
+    if (parts[1] === "result") crumbs.push({ label: "结果" });
+    return crumbs;
+  }
+
+  return [{ label: USER_PAGE_LABELS[parts[0]] || "工作台" }];
+}
+
+function Breadcrumbs({ pathname }: { pathname: string }) {
+  const crumbs = buildCrumbs(pathname);
+  if (crumbs.length === 0) return null;
+
+  return (
+    <nav aria-label="面包屑" className="hidden min-w-0 items-center gap-2 lg:flex">
+      {crumbs.map((crumb, index) => {
+        const last = index === crumbs.length - 1;
+        return (
+          <span key={`${crumb.label}-${index}`} className="flex min-w-0 items-center gap-2">
+            {index > 0 && (
+              <span aria-hidden className="h-1 w-1 shrink-0 rounded-full bg-muted-foreground/40" />
+            )}
+            {last || !crumb.href ? (
+              <span
+                className={
+                  last
+                    ? "truncate text-sm font-medium"
+                    : "truncate text-sm text-muted-foreground"
+                }
+                aria-current={last ? "page" : undefined}
+              >
+                {crumb.label}
+              </span>
+            ) : (
+              <Link
+                href={crumb.href}
+                className={`truncate rounded text-sm text-muted-foreground transition-colors duration-fast hover:text-foreground motion-reduce:transition-none ${focusRing}`}
+              >
+                {crumb.label}
+              </Link>
+            )}
+          </span>
+        );
+      })}
+    </nav>
+  );
+}
+
 function SidebarContent({
   user,
   site,
@@ -99,6 +225,26 @@ function SidebarContent({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
+  const navWatchdog = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (navWatchdog.current !== null) {
+      window.clearTimeout(navWatchdog.current);
+      navWatchdog.current = null;
+    }
+  }, [pathname]);
+
+  function handleNavigate(href: string, event: ReactMouseEvent<HTMLAnchorElement>) {
+    onNavigate?.();
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    if (navWatchdog.current !== null) window.clearTimeout(navWatchdog.current);
+    if (window.location.pathname === href) return;
+    // Next.js 15 App Router 偶发导航停滞（URL 与页面都不更新），超时后用整页跳转兜底。
+    navWatchdog.current = window.setTimeout(() => {
+      navWatchdog.current = null;
+      if (window.location.pathname !== href) window.location.assign(href);
+    }, 1500);
+  }
 
   const renderNav = (items: NavItem[], section?: string) => (
     <div className="space-y-1">
@@ -117,16 +263,23 @@ function SidebarContent({
           <Link
             key={item.href}
             href={item.href}
-            onClick={onNavigate}
+            prefetch
+            onClick={(event) => handleNavigate(item.href, event)}
             title={collapsed ? item.label : undefined}
             className={cn(
-              "group relative flex items-center rounded-lg py-2 text-sm font-medium transition-colors",
+              "group relative flex items-center rounded-lg py-2 text-sm font-medium transition-[background-color,color] duration-fast ease-standard motion-reduce:transition-none",
               collapsed ? "justify-center px-0" : "gap-3 px-3",
               active
                 ? "bg-primary/10 text-primary"
                 : "text-muted-foreground hover:bg-accent hover:text-foreground"
             )}
           >
+            {active && !collapsed && (
+              <span
+                aria-hidden
+                className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-primary"
+              />
+            )}
             <Icon
               className={cn(
                 "h-[18px] w-[18px] shrink-0",
@@ -192,7 +345,7 @@ function SidebarContent({
           onClick={onNavigate}
           title={collapsed ? "关于系统" : undefined}
           className={cn(
-            "group flex items-center rounded-lg text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+            "group flex items-center rounded-lg text-sm font-medium text-muted-foreground transition-[background-color,color] duration-fast ease-standard hover:bg-accent hover:text-foreground motion-reduce:transition-none",
             collapsed ? "justify-center p-2" : "gap-3 px-3 py-2"
           )}
         >
@@ -201,7 +354,6 @@ function SidebarContent({
             <>
               <span className="flex-1">关于系统</span>
               <span className="text-[11px] font-normal text-muted-foreground">v{APP_VERSION}</span>
-              <ChevronRight className="h-3.5 w-3.5 opacity-60 transition-transform group-hover:translate-x-0.5" />
             </>
           )}
         </Link>
@@ -210,7 +362,7 @@ function SidebarContent({
           onClick={onNavigate}
           title={collapsed ? user.displayName : undefined}
           className={cn(
-            "mt-2 flex items-center rounded-lg transition-colors hover:bg-accent",
+            "mt-2 flex items-center rounded-lg transition-[background-color] duration-fast ease-standard hover:bg-accent motion-reduce:transition-none",
             collapsed ? "justify-center p-2" : "gap-3 px-2 py-2"
           )}
         >
@@ -250,6 +402,7 @@ export function AppShell({
   const [collapsed, setCollapsed] = useState(false);
   const [examFocus, setExamFocus] = useState({ active: false, hideShell: false });
   const router = useRouter();
+  const pathname = usePathname();
 
   const hideShell = examFocus.active && examFocus.hideShell;
 
@@ -293,21 +446,12 @@ export function AppShell({
       <div className="min-h-screen">
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-30 border-r bg-card transition-[width] duration-200",
+            "fixed inset-y-0 left-0 z-30 border-r bg-card transition-[width] duration-base ease-standard",
             collapsed ? "w-[72px]" : "w-64",
             hideShell ? "hidden" : "hidden lg:block"
           )}
         >
           <SidebarContent user={user} site={site} unreadCount={unreadCount} collapsed={collapsed} />
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            aria-label={collapsed ? "展开侧边栏" : "折叠侧边栏"}
-            title={collapsed ? "展开侧边栏" : "折叠侧边栏"}
-            className="absolute -right-3 top-16 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm transition-colors hover:text-foreground lg:flex"
-          >
-            {collapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
-          </button>
         </aside>
 
         {!hideShell && (
@@ -324,20 +468,34 @@ export function AppShell({
           </Sheet>
         )}
 
-        <div className={cn("transition-[padding] duration-200", !hideShell && (collapsed ? "lg:pl-[72px]" : "lg:pl-64"))}>
+        <div className={cn("transition-[padding] duration-base ease-standard", !hideShell && (collapsed ? "lg:pl-[72px]" : "lg:pl-64"))}>
           {!hideShell && (
-            <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur-md lg:px-6">
-              <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label="打开菜单">
+            <header className="sticky top-0 z-20 flex h-16 items-center gap-1.5 border-b bg-background/85 px-4 backdrop-blur-md lg:gap-2 lg:px-6">
+              <Button variant="ghost" size="icon" className="-ml-2.5 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="打开菜单">
                 <Menu className="h-5 w-5" />
               </Button>
-              <div className="flex items-center gap-2 lg:hidden">
-                {site.logo ? (
-                  <img src={site.logo} alt={site.name} className="h-7 w-7 rounded-lg object-cover" />
-                ) : (
-                  <LogoMark size={28} />
-                )}
-                <span className="text-sm font-semibold">{site.name}</span>
+              <div className="flex min-w-0 items-center gap-2 lg:hidden">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border bg-card shadow-1">
+                  {site.logo ? (
+                    <img src={site.logo} alt={site.name} className="h-7 w-7 rounded-lg object-contain" />
+                  ) : (
+                    <LogoMark size={24} />
+                  )}
+                </span>
+                <span className="truncate text-sm font-semibold">{site.name}</span>
               </div>
+
+              <Button
+                variant="ghost"
+                size="icon"
+                className="-ml-2.5 hidden lg:inline-flex"
+                onClick={toggleCollapsed}
+                aria-label={collapsed ? "展开侧边栏" : "折叠侧边栏"}
+                title={collapsed ? "展开侧边栏" : "折叠侧边栏"}
+              >
+                {collapsed ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
+              </Button>
+              <Breadcrumbs pathname={pathname} />
 
               <div className="ml-auto flex items-center gap-1">
                 <Link href="/notifications" className="relative">
