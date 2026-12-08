@@ -35,19 +35,29 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   if (!bank) return fail("题库不存在", 404);
 
   const body = await readJson<{ groupIds?: string[]; userIds?: string[] }>(request);
-  const groupIds = (body.groupIds || []).filter((item) => typeof item === "string");
-  const userIds = (body.userIds || []).filter((item) => typeof item === "string");
+  const groupIds = [...new Set((body.groupIds || []).filter((item) => typeof item === "string"))];
+  const userIds = [...new Set((body.userIds || []).filter((item) => typeof item === "string"))];
+
+  // 分组已覆盖的用户不再重复写入单独授权，避免同一用户既按分组又按个人授权。
+  const groupUsers = groupIds.length
+    ? await prisma.user.findMany({
+        where: { groupId: { in: groupIds } },
+        select: { id: true },
+      })
+    : [];
+  const coveredUserIds = new Set(groupUsers.map((item) => item.id));
+  const directUserIds = userIds.filter((userId) => !coveredUserIds.has(userId));
 
   await prisma.$transaction([
     prisma.bankGroupGrant.deleteMany({ where: { bankId: id } }),
     prisma.bankUserGrant.deleteMany({ where: { bankId: id } }),
     prisma.bankGroupGrant.createMany({
-      data: [...new Set(groupIds)].map((groupId) => ({ bankId: id, groupId })),
+      data: groupIds.map((groupId) => ({ bankId: id, groupId })),
     }),
     prisma.bankUserGrant.createMany({
-      data: [...new Set(userIds)].map((userId) => ({ bankId: id, userId })),
+      data: directUserIds.map((userId) => ({ bankId: id, userId })),
     }),
   ]);
 
-  return ok({ ok: true, groupCount: groupIds.length, userCount: userIds.length });
+  return ok({ ok: true, groupCount: groupIds.length, userCount: directUserIds.length });
 }

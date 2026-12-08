@@ -20,6 +20,7 @@ interface UserItem {
   id: string;
   username: string;
   displayName: string;
+  groupId: string | null;
   groupName: string | null;
 }
 
@@ -50,15 +51,34 @@ export function AccessForm({
       (user.groupName || "").includes(keyword.trim())
   );
 
+  const coveredUserIds = new Set(
+    users
+      .filter((user) => user.groupId && groupIds.includes(user.groupId))
+      .map((user) => user.id)
+  );
+  const directUserIds = userIds.filter((id) => !coveredUserIds.has(id));
+  const totalUserCount = new Set([...directUserIds, ...coveredUserIds]).size;
+
   function toggle(list: string[], id: string) {
     return list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
+  }
+
+  function toggleGroup(id: string) {
+    const selecting = !groupIds.includes(id);
+    setGroupIds((prev) => toggle(prev, id));
+    if (selecting) {
+      const memberIds = new Set(
+        users.filter((user) => user.groupId === id).map((user) => user.id)
+      );
+      setUserIds((prev) => prev.filter((userId) => !memberIds.has(userId)));
+    }
   }
 
   async function save() {
     setSaving(true);
     const result = await apiRequest(`/api/admin/banks/${bankId}/grants`, {
       method: "PUT",
-      body: JSON.stringify({ groupIds, userIds }),
+      body: JSON.stringify({ groupIds, userIds: directUserIds }),
     });
     setSaving(false);
     if (!result.ok) {
@@ -90,7 +110,7 @@ export function AccessForm({
               >
                 <Checkbox
                   checked={groupIds.includes(group.id)}
-                  onCheckedChange={() => setGroupIds((prev) => toggle(prev, group.id))}
+                  onCheckedChange={() => toggleGroup(group.id)}
                 />
                 <span className="flex-1 text-sm font-medium">{group.name}</span>
                 <Badge variant="outline">{group.userCount} 人</Badge>
@@ -98,7 +118,7 @@ export function AccessForm({
             ))
           )}
           <p className="pt-2 text-xs text-muted-foreground">
-            分组内的用户都能看到该题库。用户单独授权会在分组授权的基础上额外开放题库。
+            勾选分组即代表组内用户获得授权，用户列表中会自动包含并禁止重复勾选。
           </p>
         </CardContent>
       </Card>
@@ -116,27 +136,39 @@ export function AccessForm({
             onChange={(event) => setKeyword(event.target.value)}
           />
           <div className="max-h-[420px] space-y-1.5 overflow-y-auto pr-1">
-            {filteredUsers.map((user) => (
-              <label
-                key={user.id}
-                className="flex cursor-pointer items-center gap-3 rounded-lg border p-2.5 transition-colors hover:bg-accent/50"
-              >
-                <Checkbox
-                  checked={userIds.includes(user.id)}
-                  onCheckedChange={() => setUserIds((prev) => toggle(prev, user.id))}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">
-                    {user.displayName}
-                    <span className="ml-1.5 text-xs font-normal text-muted-foreground">@{user.username}</span>
+            {filteredUsers.length === 0 && (
+              <p className="py-6 text-center text-sm text-muted-foreground">没有匹配的用户</p>
+            )}
+            {filteredUsers.map((user) => {
+              const covered = Boolean(user.groupId && groupIds.includes(user.groupId));
+              return (
+                <label
+                  key={user.id}
+                  className={
+                    covered
+                      ? "flex items-center gap-3 rounded-lg border p-2.5 text-muted-foreground"
+                      : "flex cursor-pointer items-center gap-3 rounded-lg border p-2.5 transition-colors hover:bg-accent/50"
+                  }
+                >
+                  <Checkbox
+                    checked={covered || userIds.includes(user.id)}
+                    disabled={covered}
+                    onCheckedChange={() => setUserIds((prev) => toggle(prev, user.id))}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">
+                      {user.displayName}
+                      <span className="ml-1.5 text-xs font-normal text-muted-foreground">@{user.username}</span>
+                    </span>
+                    <span className="block text-xs text-muted-foreground">{user.groupName || "未分组"}</span>
                   </span>
-                  <span className="block text-xs text-muted-foreground">{user.groupName || "未分组"}</span>
-                </span>
-              </label>
-            ))}
+                  {covered && <span className="shrink-0 text-[11px]">分组已含</span>}
+                </label>
+              );
+            })}
           </div>
           <p className="text-xs text-muted-foreground">
-            适用于补考、临时开放等场景。单独授权不受用户分组变动影响。
+            适用于补考、临时开放等场景；已选分组内的用户无需重复授权。
           </p>
         </CardContent>
       </Card>
@@ -145,7 +177,8 @@ export function AccessForm({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
           <div className="flex flex-wrap gap-2 text-sm">
             <Badge variant="soft">已选 {groupIds.length} 个分组</Badge>
-            <Badge variant="soft">已选 {userIds.length} 名用户</Badge>
+            <Badge variant="soft">单独授权 {directUserIds.length} 名用户</Badge>
+            <Badge variant="outline">合计覆盖 {totalUserCount} 人</Badge>
           </div>
           <Button onClick={() => void save()} disabled={saving}>
             <Save /> {saving ? "保存中…" : "保存授权"}

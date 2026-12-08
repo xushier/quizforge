@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { APP_AUTHOR } from "@/lib/constants";
 import { getCurrentUser } from "@/lib/auth";
 import { getPublicSettings } from "@/lib/settings";
 import { LoginForm } from "./login-form";
@@ -57,7 +58,6 @@ export default async function LoginPage() {
             </ul>
           </div>
 
-          <p className="text-xs text-primary-foreground/60">开源通用题库与考试系统</p>
         </div>
 
         <div className="flex flex-col justify-center p-8 sm:p-12">
@@ -74,7 +74,7 @@ export default async function LoginPage() {
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">登录</h1>
           <LoginForm />
-          <p className="mt-8 text-center text-xs text-muted-foreground">作者：段松博</p>
+          <p className="mt-8 text-center text-xs text-muted-foreground">Author: {APP_AUTHOR}</p>
         </div>
       </div>
     </div>

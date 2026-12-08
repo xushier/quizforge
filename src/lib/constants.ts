@@ -1,5 +1,5 @@
 export const APP_NAME = "QuizForge";
-export const APP_VERSION = "1.9.1";
+export const APP_VERSION = "1.9.2";
 export const APP_AUTHOR = "段松博";
 export const APP_REPO = "https://github.com/xushier/quizforge";
 export const APP_DESCRIPTION = "通用题库与考试系统";
@@ -222,6 +222,36 @@ export const MODE_LABELS: Record<string, string> = {
 };
 
 export const CHANGELOG = [
+  {
+    version: "1.9.2",
+    date: "2026-12-09",
+    changes: [
+      "修复移动端站点图标显示为白色或空白的问题，新增蓝色 PNG 图标（192/512）与 Apple Touch 图标",
+      "登录页移除「开源通用题库与考试系统」文案，作者标识改为 Author",
+      "创建考试与题库授权支持分组/用户联动去重：勾选分组后组内用户自动计入并禁止重复勾选，人数按去重后统计",
+      "同步补全 1.9.0、1.9.1 版本更新记录",
+    ],
+  },
+  {
+    version: "1.9.1",
+    date: "2026-12-08",
+    changes: [
+      "修复管理后台页面跳转偶发无响应：后台菜单与考试详情改用原生导航，考试列表查询收敛",
+      "创建考试弹窗的题库、分组与用户选项改为打开时按需加载，降低考试列表首屏查询压力",
+      "修复 Tabs 点击后出现蓝色焦点轮廓，保留键盘操作时的可见焦点",
+      "优化练习与考试上下题切换动画，消除切换闪烁",
+    ],
+  },
+  {
+    version: "1.9.0",
+    date: "2026-12-08",
+    changes: [
+      "AI 设置支持读取服务商模型列表并直接选择，无需手动填写模型名",
+      "用户管理支持批量导入账号",
+      "侧边栏导航增加兜底处理，偶发跳转失败时可自动恢复",
+      "首页、题库与考试页面新增加载骨架和错误恢复界面",
+    ],
+  },
   {
     version: "1.8.1",
     date: "2026-12-07",

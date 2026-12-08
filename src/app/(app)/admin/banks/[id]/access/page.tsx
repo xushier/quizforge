@@ -50,6 +50,7 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
           id: user.id,
           username: user.username,
           displayName: user.displayName,
+          groupId: user.groupId,
           groupName: user.group?.name ?? null,
         }))}
         initialGroupIds={bank.groupGrants.map((grant) => grant.groupId)}

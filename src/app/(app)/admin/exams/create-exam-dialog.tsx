@@ -117,12 +117,17 @@ export function CreateExamDialog() {
   );
   const totalCount = QUESTION_TYPES.reduce((sum, type) => sum + (sections[type]?.count || 0), 0);
 
-  const groupUserCount = useMemo(
-    () => users.filter((user) => user.groupId && groupIds.includes(user.groupId)).length,
+  const coveredUserIds = useMemo(
+    () =>
+      new Set(
+        users
+          .filter((user) => user.groupId && groupIds.includes(user.groupId))
+          .map((user) => user.id)
+      ),
     [users, groupIds]
   );
 
-  const participantCount = new Set([...userIds]).size + groupUserCount;
+  const participantCount = new Set([...userIds, ...coveredUserIds]).size;
 
   function updateSection(type: QuestionType, key: "count" | "score", value: number) {
     const next =
@@ -134,6 +139,17 @@ export function CreateExamDialog() {
 
   function toggle(list: string[], id: string) {
     return list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
+  }
+
+  function toggleGroup(id: string) {
+    const selecting = !groupIds.includes(id);
+    setGroupIds((prev) => toggle(prev, id));
+    if (selecting) {
+      const memberIds = new Set(
+        users.filter((user) => user.groupId === id).map((user) => user.id)
+      );
+      setUserIds((prev) => prev.filter((userId) => !memberIds.has(userId)));
+    }
   }
 
   async function submit() {
@@ -349,7 +365,7 @@ export function CreateExamDialog() {
                     <label key={group.id} className="flex cursor-pointer items-center gap-2 text-sm">
                       <Checkbox
                         checked={groupIds.includes(group.id)}
-                        onCheckedChange={() => setGroupIds((prev) => toggle(prev, group.id))}
+                        onCheckedChange={() => toggleGroup(group.id)}
                       />
                       <span className="flex-1">{group.name}</span>
                       <span className="text-xs text-muted-foreground">{group.userCount} 人</span>
@@ -366,19 +382,37 @@ export function CreateExamDialog() {
                   onChange={(event) => setUserKeyword(event.target.value)}
                 />
                 <div className="max-h-32 space-y-1 overflow-y-auto rounded-lg border p-3">
-                  {filteredUsers.map((user) => (
-                    <label key={user.id} className="flex cursor-pointer items-center gap-2 text-sm">
-                      <Checkbox
-                        checked={userIds.includes(user.id)}
-                        onCheckedChange={() => setUserIds((prev) => toggle(prev, user.id))}
-                      />
-                      <span className="flex-1 truncate">
-                        {user.displayName}
-                        <span className="ml-1 text-xs text-muted-foreground">@{user.username}</span>
-                      </span>
-                    </label>
-                  ))}
+                  {filteredUsers.length === 0 && (
+                    <p className="text-sm text-muted-foreground">没有匹配的用户</p>
+                  )}
+                  {filteredUsers.map((user) => {
+                    const covered = Boolean(user.groupId && groupIds.includes(user.groupId));
+                    return (
+                      <label
+                        key={user.id}
+                        className={
+                          covered
+                            ? "flex items-center gap-2 text-sm text-muted-foreground"
+                            : "flex cursor-pointer items-center gap-2 text-sm"
+                        }
+                      >
+                        <Checkbox
+                          checked={covered || userIds.includes(user.id)}
+                          disabled={covered}
+                          onCheckedChange={() => setUserIds((prev) => toggle(prev, user.id))}
+                        />
+                        <span className="flex-1 truncate">
+                          {user.displayName}
+                          <span className="ml-1 text-xs text-muted-foreground">@{user.username}</span>
+                        </span>
+                        {covered && <span className="shrink-0 text-[11px]">分组已含</span>}
+                      </label>
+                    );
+                  })}
                 </div>
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  已选分组内的用户自动计入考生，无需重复勾选。
+                </p>
               </div>
             </div>
 
