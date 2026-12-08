@@ -40,16 +40,26 @@ interface UserOption {
   groupId: string | null;
 }
 
-export function CreateExamDialog({
-  banks,
-  groups,
-  users,
-}: {
+const EMPTY_BANKS: BankOption[] = [];
+const EMPTY_GROUPS: GroupOption[] = [];
+const EMPTY_USERS: UserOption[] = [];
+
+type OptionsState = "idle" | "loading" | "ready" | "error";
+
+interface ExamOptions {
   banks: BankOption[];
   groups: GroupOption[];
   users: UserOption[];
-}) {
+}
+
+export function CreateExamDialog() {
   const router = useRouter();
+  const [options, setOptions] = useState<ExamOptions | null>(null);
+  const [optionsState, setOptionsState] = useState<OptionsState>("idle");
+  const [optionsError, setOptionsError] = useState("");
+  const banks = options?.banks ?? EMPTY_BANKS;
+  const groups = options?.groups ?? EMPTY_GROUPS;
+  const users = options?.users ?? EMPTY_USERS;
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -70,6 +80,21 @@ export function CreateExamDialog({
   const [userIds, setUserIds] = useState<string[]>([]);
   const [userKeyword, setUserKeyword] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // 打开弹层时按需加载题库、分组与用户，避免考试列表页首屏全量查询。
+  useEffect(() => {
+    if (!open || optionsState !== "idle") return;
+    setOptionsState("loading");
+    void apiRequest<ExamOptions>("/api/admin/exams/options").then((result) => {
+      if (result.ok) {
+        setOptions(result.data);
+        setOptionsState("ready");
+      } else {
+        setOptionsError(result.error);
+        setOptionsState("error");
+      }
+    });
+  }, [open, optionsState]);
 
   const available = useMemo(() => {
     const map: Record<string, number> = {};
@@ -190,7 +215,8 @@ export function CreateExamDialog({
             <DialogTitle>创建正式考试</DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-6">
+          {optionsState === "ready" ? (
+            <div className="space-y-6">
             <div className="space-y-3">
               <div>
                 <Label className="mb-1 block">考试名称</Label>
@@ -385,6 +411,18 @@ export function CreateExamDialog({
               </div>
             </div>
           </div>
+          ) : optionsState === "error" ? (
+            <div className="space-y-3 py-12 text-center text-sm">
+              <p className="text-destructive">{optionsError || "题库与人员数据加载失败"}</p>
+              <Button variant="outline" onClick={() => setOptionsState("idle")}>
+                重新加载
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" /> 正在加载题库与人员数据…
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </>

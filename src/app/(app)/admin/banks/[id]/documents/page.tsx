@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
@@ -36,9 +35,9 @@ export default async function DocumentsPage({ params }: { params: Promise<{ id: 
         description="上传题库相关知识文档，AI 会基于文档内容为题目生成或重新生成解析"
         actions={
           <Button variant="outline" asChild>
-            <Link href={`/admin/banks/${bank.id}`}>
+            <a href={`/admin/banks/${bank.id}`}>
               <ArrowLeft /> 返回题库
-            </Link>
+            </a>
           </Button>
         }
       />

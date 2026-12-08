@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   ArrowRight,
@@ -100,12 +99,12 @@ export default async function AdminHomePage() {
               <CardTitle className="text-base">最近考试</CardTitle>
               <CardDescription>查看交卷进度与成绩统计</CardDescription>
             </div>
-            <Link
+            <a
               href="/admin/exams"
               className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
             >
               全部考试 <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            </a>
           </CardHeader>
           <CardContent>
             {recentExams.length === 0 ? (
@@ -117,7 +116,7 @@ export default async function AdminHomePage() {
                 {recentExams.map((exam) => {
                   const submitted = exam.participants.filter((item) => item.status === "submitted").length;
                   return (
-                    <Link
+                    <a
                       key={exam.id}
                       href={`/admin/exams/${exam.id}`}
                       className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 transition-colors hover:border-primary/50"
@@ -134,7 +133,7 @@ export default async function AdminHomePage() {
                         </Badge>
                         <ArrowRight className="h-4 w-4 text-muted-foreground" />
                       </div>
-                    </Link>
+                    </a>
                   );
                 })}
               </div>
@@ -148,12 +147,12 @@ export default async function AdminHomePage() {
               <CardTitle className="text-base">待处理纠错</CardTitle>
               <CardDescription>用户反馈的疑似错题</CardDescription>
             </div>
-            <Link
+            <a
               href="/admin/reports"
               className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
             >
               处理 <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            </a>
           </CardHeader>
           <CardContent>
             {pendingReports.length === 0 ? (
@@ -161,7 +160,7 @@ export default async function AdminHomePage() {
             ) : (
               <div className="space-y-3">
                 {pendingReports.map((report) => (
-                  <Link
+                  <a
                     key={report.id}
                     href={`/admin/banks/${report.question.bankId}?focus=${report.questionId}`}
                     className="block rounded-lg border px-3 py-2.5 transition-colors hover:border-primary/50"
@@ -170,7 +169,7 @@ export default async function AdminHomePage() {
                     <p className="mt-1 text-xs text-muted-foreground">
                       {report.question.bank.name} · {report.user.displayName} · {formatDateTime(report.createdAt)}
                     </p>
-                  </Link>
+                  </a>
                 ))}
               </div>
             )}
@@ -195,13 +194,13 @@ export default async function AdminHomePage() {
             ].map((item) => {
               const Icon = item.icon;
               return (
-                <Link
+                <a
                   key={item.href}
                   href={item.href}
                   className="flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm transition-colors hover:border-primary/50 hover:text-primary"
                 >
                   <Icon className="h-4 w-4" /> {item.label}
-                </Link>
+                </a>
               );
             })}
           </CardContent>
@@ -213,12 +212,12 @@ export default async function AdminHomePage() {
               <CardTitle className="text-base">最近公告</CardTitle>
               <CardDescription>用户工作台展示的公告</CardDescription>
             </div>
-            <Link
+            <a
               href="/admin/notifications"
               className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
             >
               管理公告 <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            </a>
           </CardHeader>
           <CardContent>
             {recentNotices.length === 0 ? (
@@ -257,12 +256,12 @@ export default async function AdminHomePage() {
               </p>
             </div>
           </div>
-          <Link
+          <a
             href="/about"
             className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
           >
             关于 QuizForge <ArrowRight className="h-4 w-4" />
-          </Link>
+          </a>
         </CardContent>
       </Card>
     </div>

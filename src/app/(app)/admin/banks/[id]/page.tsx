@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookMarked, Download, FileText, ShieldCheck, Sparkles, Upload, Users } from "lucide-react";
 import { prisma } from "@/lib/db";
@@ -102,24 +101,24 @@ export default async function AdminBankDetailPage({
         actions={
           <div className="flex flex-wrap gap-2">
             <Button asChild>
-              <Link href={`/admin/banks/${bank.id}/import`}>
+              <a href={`/admin/banks/${bank.id}/import`}>
                 <Upload /> 导入题目
-              </Link>
+              </a>
             </Button>
             <Button variant="outline" asChild>
-              <Link href={`/admin/banks/${bank.id}/quality`}>
+              <a href={`/admin/banks/${bank.id}/quality`}>
                 <ShieldCheck /> 题目质检
-              </Link>
+              </a>
             </Button>
             <Button variant="outline" asChild>
-              <Link href={`/admin/banks/${bank.id}/ai`}>
+              <a href={`/admin/banks/${bank.id}/ai`}>
                 <Sparkles /> AI 工具
-              </Link>
+              </a>
             </Button>
             <Button variant="outline" asChild>
-              <Link href={`/admin/banks/${bank.id}/documents`}>
+              <a href={`/admin/banks/${bank.id}/documents`}>
                 <FileText /> 知识库
-              </Link>
+              </a>
             </Button>
             <Button variant="outline" asChild>
               <a href={`/api/admin/banks/${bank.id}/export`}>
@@ -128,9 +127,9 @@ export default async function AdminBankDetailPage({
             </Button>
             {user.role === "admin" && (
               <Button variant="outline" asChild>
-                <Link href={`/admin/banks/${bank.id}/access`}>
+                <a href={`/admin/banks/${bank.id}/access`}>
                   <Users /> 授权
-                </Link>
+                </a>
               </Button>
             )}
             <BankSettingsButton bankId={bank.id} name={bank.name} description={bank.description} />

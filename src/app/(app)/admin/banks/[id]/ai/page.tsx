@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
@@ -31,12 +30,12 @@ export default async function AIExtractPage({ params }: { params: Promise<{ id: 
         actions={
           <div className="flex gap-2">
             <Button variant="outline" asChild>
-              <Link href={`/admin/banks/${bank.id}`}>
+              <a href={`/admin/banks/${bank.id}`}>
                 <ArrowLeft /> 返回题库
-              </Link>
+              </a>
             </Button>
             <Button variant="outline" asChild>
-              <Link href="/admin/settings">AI 配置</Link>
+              <a href="/admin/settings">AI 配置</a>
             </Button>
           </div>
         }

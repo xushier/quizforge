@@ -14,6 +14,7 @@ import {
   History,
   LayoutDashboard,
   Library,
+  Loader2,
   LogOut,
   Menu,
   NotebookPen,
@@ -196,9 +197,17 @@ function Breadcrumbs({ pathname }: { pathname: string }) {
               >
                 {crumb.label}
               </span>
+            ) : crumb.href.startsWith("/admin") ? (
+              <a
+                href={crumb.href}
+                className={`truncate rounded text-sm text-muted-foreground transition-colors duration-fast hover:text-foreground motion-reduce:transition-none ${focusRing}`}
+              >
+                {crumb.label}
+              </a>
             ) : (
               <Link
                 href={crumb.href}
+                prefetch={false}
                 className={`truncate rounded text-sm text-muted-foreground transition-colors duration-fast hover:text-foreground motion-reduce:transition-none ${focusRing}`}
               >
                 {crumb.label}
@@ -225,25 +234,29 @@ function SidebarContent({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const navWatchdog = useRef<number | null>(null);
+  const navTimer = useRef<number | null>(null);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
 
   useEffect(() => {
-    if (navWatchdog.current !== null) {
-      window.clearTimeout(navWatchdog.current);
-      navWatchdog.current = null;
+    setPendingHref(null);
+    if (navTimer.current !== null) {
+      window.clearTimeout(navTimer.current);
+      navTimer.current = null;
     }
   }, [pathname]);
 
   function handleNavigate(href: string, event: ReactMouseEvent<HTMLAnchorElement>) {
     onNavigate?.();
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-    if (navWatchdog.current !== null) window.clearTimeout(navWatchdog.current);
     if (window.location.pathname === href) return;
-    // Next.js 15 App Router 偶发导航停滞（URL 与页面都不更新），超时后用整页跳转兜底。
-    navWatchdog.current = window.setTimeout(() => {
-      navWatchdog.current = null;
-      if (window.location.pathname !== href) window.location.assign(href);
-    }, 1500);
+    setPendingHref(href);
+    if (navTimer.current !== null) window.clearTimeout(navTimer.current);
+    // 只结束加载指示并提示重试，不做超时整页跳转，避免掩盖真实的加载问题。
+    navTimer.current = window.setTimeout(() => {
+      navTimer.current = null;
+      setPendingHref(null);
+      toast.error("页面加载时间较长，请点击重试");
+    }, 12000);
   }
 
   const renderNav = (items: NavItem[], section?: string) => (
@@ -259,33 +272,32 @@ function SidebarContent({
       {items.map((item) => {
         const Icon = item.icon;
         const active = isActive(pathname, item);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            prefetch
-            onClick={(event) => handleNavigate(item.href, event)}
-            title={collapsed ? item.label : undefined}
-            className={cn(
-              "group relative flex items-center rounded-lg py-2 text-sm font-medium transition-[background-color,color] duration-fast ease-standard motion-reduce:transition-none",
-              collapsed ? "justify-center px-0" : "gap-3 px-3",
-              active
-                ? "bg-primary/10 text-primary"
-                : "text-muted-foreground hover:bg-accent hover:text-foreground"
-            )}
-          >
+        const pending = pendingHref === item.href;
+        const className = cn(
+          "group relative flex items-center rounded-lg py-2 text-sm font-medium transition-[background-color,color] duration-fast ease-standard motion-reduce:transition-none",
+          collapsed ? "justify-center px-0" : "gap-3 px-3",
+          active
+            ? "bg-primary/10 text-primary"
+            : "text-muted-foreground hover:bg-accent hover:text-foreground"
+        );
+        const content = (
+          <>
             {active && !collapsed && (
               <span
                 aria-hidden
                 className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-primary"
               />
             )}
-            <Icon
-              className={cn(
-                "h-[18px] w-[18px] shrink-0",
-                active ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
-              )}
-            />
+            {pending ? (
+              <Loader2 className="h-[18px] w-[18px] shrink-0 animate-spin text-primary" aria-hidden />
+            ) : (
+              <Icon
+                className={cn(
+                  "h-[18px] w-[18px] shrink-0",
+                  active ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
+                )}
+              />
+            )}
             {!collapsed && <span className="truncate">{item.label}</span>}
             {!collapsed && item.href === "/notifications" && unreadCount > 0 && (
               <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">
@@ -295,6 +307,34 @@ function SidebarContent({
             {collapsed && item.href === "/notifications" && unreadCount > 0 && (
               <span className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-primary" />
             )}
+          </>
+        );
+        // 管理后台全部是 force-dynamic 鉴权页，软导航偶发长时间不提交；使用原生导航保证点击必定响应。
+        if (item.href.startsWith("/admin")) {
+          return (
+            <a
+              key={item.href}
+              href={item.href}
+              onClick={() => onNavigate?.()}
+              title={collapsed ? item.label : undefined}
+              aria-current={active ? "page" : undefined}
+              className={className}
+            >
+              {content}
+            </a>
+          );
+        }
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            prefetch={false}
+            onClick={(event) => handleNavigate(item.href, event)}
+            aria-busy={pending || undefined}
+            title={collapsed ? item.label : undefined}
+            className={className}
+          >
+            {content}
           </Link>
         );
       })}
@@ -309,7 +349,7 @@ function SidebarContent({
           collapsed ? "justify-center px-2" : "gap-3 px-4"
         )}
       >
-        <Link href="/dashboard" onClick={onNavigate} className="flex min-w-0 items-center gap-3">
+        <Link href="/dashboard" prefetch={false} onClick={onNavigate} className="flex min-w-0 items-center gap-3">
           {site.logo ? (
             <img src={site.logo} alt={site.name} className="h-9 w-9 shrink-0 rounded-xl object-cover" />
           ) : (
@@ -342,6 +382,7 @@ function SidebarContent({
       <div className={cn("border-t", collapsed ? "p-2" : "p-3")}>
         <Link
           href="/about"
+          prefetch={false}
           onClick={onNavigate}
           title={collapsed ? "关于系统" : undefined}
           className={cn(
@@ -359,6 +400,7 @@ function SidebarContent({
         </Link>
         <Link
           href="/profile"
+          prefetch={false}
           onClick={onNavigate}
           title={collapsed ? user.displayName : undefined}
           className={cn(
@@ -498,7 +540,7 @@ export function AppShell({
               <Breadcrumbs pathname={pathname} />
 
               <div className="ml-auto flex items-center gap-1">
-                <Link href="/notifications" className="relative">
+                <Link href="/notifications" prefetch={false} className="relative">
                   <Button variant="ghost" size="icon" aria-label="通知中心">
                     <Bell className="h-5 w-5" />
                     {unreadCount > 0 && (
@@ -523,12 +565,12 @@ export function AppShell({
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
-                      <Link href="/profile">
+                      <Link href="/profile" prefetch={false}>
                         <UserRound /> 个人设置
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/about">
+                      <Link href="/about" prefetch={false}>
                         <Info /> 关于系统
                       </Link>
                     </DropdownMenuItem>

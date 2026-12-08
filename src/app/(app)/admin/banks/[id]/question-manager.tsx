@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Flag, GitBranch, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
@@ -212,9 +211,9 @@ export function BankQuestionManager({
           <span className="flex items-center gap-1.5">
             <Flag className="h-3.5 w-3.5" /> 正在定位用户纠错反馈的题目
           </span>
-          <Link href={`/admin/banks/${bankId}`} className="font-medium underline">
+          <a href={`/admin/banks/${bankId}`} className="font-medium underline">
             取消定位
-          </Link>
+          </a>
         </div>
       )}
 

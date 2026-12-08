@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Award, Clock, Users } from "lucide-react";
 import { prisma } from "@/lib/db";
@@ -20,16 +19,19 @@ const STATUS_LABELS: Record<string, string> = {
   submitted: "已交卷",
 };
 
+const PAGE_SIZE = 50;
+
 export default async function AdminExamDetailPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ sort?: string }>;
+  searchParams: Promise<{ sort?: string; page?: string }>;
 }) {
   await requirePageAdmin();
   const { id } = await params;
-  const { sort } = await searchParams;
+  const { sort, page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
 
   const exam = await prisma.exam.findUnique({
     where: { id },
@@ -77,6 +79,16 @@ export default async function AdminExamDetailPage({
     return (bSections[sortKey] || 0) - (aSections[sortKey] || 0);
   });
 
+  // 预计算已交卷考生的排名，避免在每行内重复过滤 + indexOf（O(n²)）。
+  const rankMap = new Map<string, number>();
+  let submittedRank = 0;
+  for (const participant of sorted) {
+    if (participant.status === "submitted") rankMap.set(participant.id, ++submittedRank);
+  }
+
+  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const pageRows = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
   return (
     <div>
       <PageHeader
@@ -85,9 +97,9 @@ export default async function AdminExamDetailPage({
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" asChild>
-              <Link href="/admin/exams">
+              <a href="/admin/exams">
                 <ArrowLeft /> 返回列表
-              </Link>
+              </a>
             </Button>
             <ExamAdminActions examId={exam.id} closed={exam.status === "closed"} />
           </div>
@@ -121,7 +133,7 @@ export default async function AdminExamDetailPage({
           <CardTitle>成绩表格</CardTitle>
           <div className="flex flex-wrap gap-1.5">
             <Button variant={sortKey === "total" ? "default" : "outline"} size="sm" asChild>
-              <Link href={`?sort=total`}>按总分</Link>
+              <a href={`?sort=total`}>按总分</a>
             </Button>
             {config.sections.map((section) => (
               <Button
@@ -130,9 +142,9 @@ export default async function AdminExamDetailPage({
                 size="sm"
                 asChild
               >
-                <Link href={`?sort=${section.type}`}>
+                <a href={`?sort=${section.type}`}>
                   {TYPE_LABELS[section.type as QuestionType]}分
-                </Link>
+                </a>
               </Button>
             ))}
           </div>
@@ -164,11 +176,17 @@ export default async function AdminExamDetailPage({
                       暂无考生
                     </td>
                   </tr>
+                ) : pageRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={8 + config.sections.length} className="px-4 py-12 text-center text-muted-foreground">
+                      本页没有考生，请返回上一页
+                    </td>
+                  </tr>
                 ) : (
-                  sorted.map((participant, index) => {
+                  pageRows.map((participant) => {
                     const sectionScores = safeJson<Record<string, number>>(participant.sectionScores, {});
                     const isSubmitted = participant.status === "submitted";
-                    const rank = isSubmitted ? sorted.filter((item) => item.status === "submitted").indexOf(participant) + 1 : null;
+                    const rank = isSubmitted ? rankMap.get(participant.id) ?? null : null;
                     const usedSeconds =
                       participant.startedAt && participant.submittedAt
                         ? Math.round((participant.submittedAt.getTime() - participant.startedAt.getTime()) / 1000)
@@ -227,6 +245,31 @@ export default async function AdminExamDetailPage({
               </tbody>
             </table>
           </div>
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between border-t px-4 py-3 text-sm text-muted-foreground">
+              <span>
+                共 {sorted.length} 名考生，第 {page}/{totalPages} 页
+              </span>
+              <div className="flex gap-2">
+                {page > 1 && (
+                  <a
+                    className="rounded-md border px-3 py-1.5 hover:bg-accent"
+                    href={`?sort=${sortKey}&page=${page - 1}`}
+                  >
+                    上一页
+                  </a>
+                )}
+                {page < totalPages && (
+                  <a
+                    className="rounded-md border px-3 py-1.5 hover:bg-accent"
+                    href={`?sort=${sortKey}&page=${page + 1}`}
+                  >
+                    下一页
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

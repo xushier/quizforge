@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
@@ -34,9 +33,9 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
         description="设置哪些分组或用户可以查看和练习该题库"
         actions={
           <Button variant="outline" asChild>
-            <Link href={`/admin/banks/${bank.id}`}>
+            <a href={`/admin/banks/${bank.id}`}>
               <ArrowLeft /> 返回题库
-            </Link>
+            </a>
           </Button>
         }
       />

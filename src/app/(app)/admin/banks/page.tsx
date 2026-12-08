@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { ChevronRight, FolderOpen, Plus } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requirePageStaff } from "@/lib/page";
@@ -46,7 +45,7 @@ export default async function AdminBanksPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {banks.map((bank) => (
-            <Link
+            <a
               key={bank.id}
               href={`/admin/banks/${bank.id}`}
               className="group rounded-xl border bg-card p-5 shadow-1 transition-colors hover:border-primary/50"
@@ -66,7 +65,7 @@ export default async function AdminBanksPage() {
                 </Badge>
               </div>
               <p className="mt-3 text-xs text-muted-foreground">创建于 {formatDateTime(bank.createdAt)}</p>
-            </Link>
+            </a>
           ))}
         </div>
       )}

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
@@ -23,9 +22,9 @@ export default async function ImportPage({ params }: { params: Promise<{ id: str
         description="通过 Excel、CSV 或 TXT 批量导入题目，系统会自动查重并合并重复题目"
         actions={
           <Button variant="outline" asChild>
-            <Link href={`/admin/banks/${bank.id}`}>
+            <a href={`/admin/banks/${bank.id}`}>
               <ArrowLeft /> 返回题库
-            </Link>
+            </a>
           </Button>
         }
       />

@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { toast } from "sonner";
 import { ExternalLink, Flag, PencilLine } from "lucide-react";
 import { TYPE_LABELS, type QuestionType } from "@/lib/constants";
@@ -102,9 +101,9 @@ export function ReportManager({ items }: { items: ReportItem[] }) {
                   <PencilLine /> 处理
                 </Button>
                 <Button size="sm" variant="ghost" asChild>
-                  <Link href={`/admin/banks/${item.bankId}?focus=${item.questionId}`}>
+                  <a href={`/admin/banks/${item.bankId}?focus=${item.questionId}`}>
                     <ExternalLink /> 去修改题目
-                  </Link>
+                  </a>
                 </Button>
               </div>
             </div>
@@ -132,9 +131,9 @@ export function ReportManager({ items }: { items: ReportItem[] }) {
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Button variant="outline" asChild>
-                  <Link href={`/admin/banks/${selected.bankId}?focus=${selected.questionId}`}>
+                  <a href={`/admin/banks/${selected.bankId}?focus=${selected.questionId}`}>
                     <ExternalLink /> 跳转到题目修改
-                  </Link>
+                  </a>
                 </Button>
                 <Button onClick={() => void resolve()} disabled={saving}>
                   {saving ? "处理中…" : "标记为已处理"}

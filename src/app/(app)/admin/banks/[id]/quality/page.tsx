@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ArrowLeft, CheckCircle2, ShieldCheck } from "lucide-react";
 import { prisma } from "@/lib/db";
@@ -34,9 +33,9 @@ export default async function BankQualityPage({ params }: { params: Promise<{ id
         description="检查重复题目、答案冲突、解析缺失与选项异常，帮助在考试前清理题库"
         actions={
           <Button variant="outline" asChild>
-            <Link href={`/admin/banks/${bank.id}`}>
+            <a href={`/admin/banks/${bank.id}`}>
               <ArrowLeft /> 返回题库
-            </Link>
+            </a>
           </Button>
         }
       />
@@ -95,7 +94,7 @@ export default async function BankQualityPage({ params }: { params: Promise<{ id
                   <p className="mt-2 line-clamp-3 text-sm">{row.content}</p>
                   <div className="mt-2">
                     <Button variant="link" className="h-auto p-0 text-xs" asChild>
-                      <Link href={`/admin/banks/${bank.id}?focus=${row.id}`}>在题目管理中查看</Link>
+                      <a href={`/admin/banks/${bank.id}?focus=${row.id}`}>在题目管理中查看</a>
                     </Button>
                   </div>
                 </div>
