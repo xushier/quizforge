@@ -23,6 +23,14 @@ const TabsList = React.forwardRef<
     height: number;
   } | null>(null);
   const [animated, setAnimated] = React.useState(false);
+  // 区分指针与键盘操作：点击时不显示焦点环，避免遮住滑块；键盘操作仍保留可访问焦点环。
+  const [inputMode, setInputMode] = React.useState<"pointer" | "keyboard">("keyboard");
+
+  React.useEffect(() => {
+    const onKeyDown = () => setInputMode("keyboard");
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, []);
 
   const setListRef = React.useCallback(
     (node: HTMLDivElement | null) => {
@@ -70,8 +78,10 @@ const TabsList = React.forwardRef<
   return (
     <TabsPrimitive.List
       ref={setListRef}
+      data-input={inputMode}
+      onPointerDownCapture={() => setInputMode("pointer")}
       className={cn(
-        "relative inline-flex h-10 items-center justify-center rounded-xl bg-muted p-1 text-muted-foreground",
+        "group/tabs relative inline-flex h-10 items-center justify-center rounded-xl bg-muted p-1 text-muted-foreground",
         className
       )}
       {...props}
@@ -103,7 +113,7 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "relative z-10 inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium ring-offset-background transition-[color] duration-fast ease-standard hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:text-foreground motion-reduce:transition-none",
+      "relative z-10 inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium ring-offset-background transition-[color] duration-fast ease-standard hover:text-foreground focus-visible:outline-none group-data-[input=keyboard]/tabs:focus-visible:ring-2 group-data-[input=keyboard]/tabs:focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:text-foreground motion-reduce:transition-none",
       className
     )}
     {...props}
