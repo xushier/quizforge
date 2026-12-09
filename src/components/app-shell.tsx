@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { toast } from "sonner";
 import {
+  Activity,
   BarChart3,
   Bell,
   CalendarCheck,
@@ -73,6 +74,7 @@ const ADMIN_NAV: NavItem[] = [
   { href: "/admin", label: "管理概览", icon: LayoutDashboard, exact: true },
   { href: "/admin/banks", label: "题库管理", icon: Library },
   { href: "/admin/analytics", label: "学情分析", icon: BarChart3 },
+  { href: "/admin/records", label: "练习与考试记录", icon: Activity },
   { href: "/admin/users", label: "用户与分组", icon: Users },
   { href: "/admin/exams", label: "考试管理", icon: ClipboardList },
   { href: "/admin/reports", label: "题库纠错", icon: Flag },
@@ -107,6 +109,7 @@ const ADMIN_PAGE_LABELS: Record<string, string> = {
   banks: "题库管理",
   exams: "考试管理",
   analytics: "学情分析",
+  records: "练习与考试记录",
   users: "用户与分组",
   reports: "题库纠错",
   notifications: "通知配置",

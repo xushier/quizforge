@@ -224,6 +224,14 @@ export const MODE_LABELS: Record<string, string> = {
 
 export const CHANGELOG = [
   {
+    version: "1.9.8",
+    date: "2026-12-09",
+    changes: [
+      "管理后台新增「练习与考试记录」页，可查看全部用户的练习与考试整体情况",
+      "记录包含用户、题库/考试、题型数量、成绩、开始与结束时间、用时，以及练习中/考试中/已完成状态",
+    ],
+  },
+  {
     version: "1.9.7",
     date: "2026-12-09",
     changes: [
