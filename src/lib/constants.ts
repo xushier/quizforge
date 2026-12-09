@@ -1,5 +1,5 @@
 export const APP_NAME = "QuizForge";
-export const APP_VERSION = "1.9.4";
+export const APP_VERSION = "1.9.5";
 export const APP_AUTHOR = "段松博";
 export const APP_REPO = "https://github.com/xushier/quizforge";
 export const APP_DESCRIPTION = "通用题库与考试系统";
@@ -222,6 +222,13 @@ export const MODE_LABELS: Record<string, string> = {
 };
 
 export const CHANGELOG = [
+  {
+    version: "1.9.5",
+    date: "2026-12-09",
+    changes: [
+      "用户批量导入支持指定默认分组，导入的账号统一加入所选分组",
+    ],
+  },
   {
     version: "1.9.4",
     date: "2026-12-09",

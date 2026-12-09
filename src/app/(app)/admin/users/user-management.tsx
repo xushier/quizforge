@@ -81,6 +81,7 @@ export function UserManagement({
   const [bulkFile, setBulkFile] = useState<File | null>(null);
   const [bulkPassword, setBulkPassword] = useState("");
   const [bulkRole, setBulkRole] = useState("user");
+  const [bulkGroupId, setBulkGroupId] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkResult, setBulkResult] = useState<BulkResult | null>(null);
   const bulkFileRef = useRef<HTMLInputElement>(null);
@@ -158,6 +159,7 @@ export function UserManagement({
     setBulkFile(null);
     setBulkPassword("");
     setBulkRole("user");
+    setBulkGroupId("");
     setBulkResult(null);
     setBulkOpen(true);
   }
@@ -173,6 +175,7 @@ export function UserManagement({
     if (bulkText.trim()) form.append("text", bulkText);
     form.append("defaultPassword", bulkPassword);
     form.append("defaultRole", bulkRole);
+    form.append("groupId", bulkGroupId);
     const result = await apiRequest<BulkResult>("/api/admin/users/bulk", {
       method: "POST",
       body: form,
@@ -565,7 +568,7 @@ export function UserManagement({
             <div className="space-y-4">
               <div className="rounded-lg border border-dashed p-3 text-xs leading-5 text-muted-foreground">
                 支持 Excel（.xlsx）、CSV、TXT 或直接粘贴。列顺序：用户名、姓名、密码、角色、邮箱；首行可带表头。
-                密码留空时使用下方默认密码；角色可填 user / bank_admin / admin。
+                密码留空时使用下方默认密码；角色可填 user / bank_admin / admin；导入的用户统一加入所选默认分组。
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -608,7 +611,7 @@ export function UserManagement({
                 />
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-2">
                   <Label>默认密码（可选）</Label>
                   <Input
@@ -626,6 +629,17 @@ export function UserManagement({
                     <option value="admin">超级管理员</option>
                   </Select>
                 </div>
+                <div className="space-y-2">
+                  <Label>默认分组</Label>
+                  <Select value={bulkGroupId} onChange={(event) => setBulkGroupId(event.target.value)}>
+                    <option value="">未分组</option>
+                    {groups.map((group) => (
+                      <option key={group.id} value={group.id}>
+                        {group.name}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
               </div>
             </div>
           )}
@@ -640,6 +654,7 @@ export function UserManagement({
                     setBulkFile(null);
                     setBulkText("");
                     setBulkPassword("");
+                    setBulkGroupId("");
                   }}
                 >
                   继续导入

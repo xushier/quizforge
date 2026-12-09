@@ -144,9 +144,15 @@ export async function POST(request: Request) {
   const defaultPassword = String(form.get("defaultPassword") || "");
   const defaultRoleRaw = String(form.get("defaultRole") || "user");
   const defaultRole = ROLES.has(defaultRoleRaw) ? defaultRoleRaw : "user";
+  const groupId = String(form.get("groupId") || "").trim() || null;
 
   if (defaultPassword && defaultPassword.length < 6) {
     return fail("默认密码至少 6 位");
+  }
+
+  if (groupId) {
+    const group = await prisma.group.findUnique({ where: { id: groupId }, select: { id: true } });
+    if (!group) return fail("所选分组不存在");
   }
 
   let content = String(form.get("text") || "");
@@ -213,6 +219,7 @@ export async function POST(request: Request) {
           displayName: row.displayName,
           email: row.email || null,
           role: row.role,
+          groupId,
         },
       });
       created++;
