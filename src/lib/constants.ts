@@ -224,6 +224,15 @@ export const MODE_LABELS: Record<string, string> = {
 
 export const CHANGELOG = [
   {
+    version: "1.9.10",
+    date: "2026-12-09",
+    changes: [
+      "普通练习新增「答完立即显示结果」：每题作答后自动判题并展示答案与解析，可在练习设置与系统设置中开关",
+      "题目乱序改为默认开启，默认练习不再固定抽取题库前 30 道",
+      "抽题时优先选择用户做题次数最少的题目，同频次内随机抽取",
+    ],
+  },
+  {
     version: "1.9.9",
     date: "2026-12-09",
     changes: [

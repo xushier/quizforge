@@ -106,7 +106,9 @@ export default async function BankPracticePage({
         <PracticeConfigForm
           bankId={bank.id}
           defaultCount={Number(settings["practice.defaultCount"] || 30)}
+          defaultShuffleQuestions={settings["practice.defaultShuffleQuestions"] !== "false"}
           defaultShuffleOptions={settings["practice.defaultShuffleOptions"] !== "false"}
+          defaultInstantFeedback={settings["practice.instantFeedback"] !== "false"}
           initialMode={initialMode}
           typeCounts={counts}
         />

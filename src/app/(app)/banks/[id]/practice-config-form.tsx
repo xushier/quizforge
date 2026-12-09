@@ -13,19 +13,24 @@ import { Checkbox, Input, Label, Select, Switch } from "@/components/ui/form";
 export function PracticeConfigForm({
   bankId,
   defaultCount,
+  defaultShuffleQuestions,
   defaultShuffleOptions,
+  defaultInstantFeedback,
   initialMode,
   typeCounts,
 }: {
   bankId: string;
   defaultCount: number;
+  defaultShuffleQuestions: boolean;
   defaultShuffleOptions: boolean;
+  defaultInstantFeedback: boolean;
   initialMode: "practice" | "recite";
   typeCounts: Record<string, number>;
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<"practice" | "recite">(initialMode);
-  const [shuffleQuestions, setShuffleQuestions] = useState(false);
+  const [shuffleQuestions, setShuffleQuestions] = useState(defaultShuffleQuestions);
+  const [instantFeedback, setInstantFeedback] = useState(defaultInstantFeedback);
   const [types, setTypes] = useState<QuestionType[]>(() =>
     QUESTION_TYPES.filter((type) => (typeCounts[type] || 0) > 0)
   );
@@ -61,6 +66,7 @@ export function PracticeConfigForm({
         types,
         limit: Math.max(1, Math.min(availableCount, Number(limit) || availableCount)),
         shuffleOptions,
+        instantFeedback,
       }),
     });
     setLoading(false);
@@ -81,7 +87,7 @@ export function PracticeConfigForm({
           <Label>练习模式</Label>
           <div className="grid grid-cols-2 gap-2">
             {[
-              { value: "practice", title: "普通模式", desc: "不直接显示答案，可逐题检查" },
+              { value: "practice", title: "普通模式", desc: "可逐题检查，支持答完立即出结果" },
               { value: "recite", title: "背题模式", desc: "答案与解析直接展示" },
             ].map((item) => (
               <button
@@ -159,6 +165,18 @@ export function PracticeConfigForm({
           </div>
           <Switch checked={shuffleOptions} onCheckedChange={setShuffleOptions} />
         </div>
+
+        {mode === "practice" && (
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div>
+              <p className="text-sm font-medium">答完立即显示结果</p>
+              <p className="text-xs text-muted-foreground">
+                每题作答后自动判题并展示答案与解析；开启后不再自动切换下一题
+              </p>
+            </div>
+            <Switch checked={instantFeedback} onCheckedChange={setInstantFeedback} />
+          </div>
+        )}
 
         <div className="rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground">
           {shuffleQuestions

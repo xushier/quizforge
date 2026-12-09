@@ -3,6 +3,7 @@ import { fail, ok, readJson, requireApiUser } from "@/lib/api";
 import { canAccessBank } from "@/lib/access";
 import { pickPracticeQuestions, pickQuestionsForSections, loadQaConfig } from "@/lib/exam";
 import { makeOptionOrder, normalizeType, parseOptions } from "@/lib/question";
+import { getSetting } from "@/lib/settings";
 import type { QuestionType } from "@/lib/constants";
 import type { ExamSection, PracticeConfig } from "@/lib/types";
 
@@ -15,6 +16,7 @@ export async function POST(request: Request) {
     mode?: "recite" | "practice" | "mock";
     bankIds?: string[];
     shuffleQuestions?: boolean;
+    instantFeedback?: boolean;
     limit?: number;
     types?: string[];
     shuffleOptions?: boolean;
@@ -94,7 +96,14 @@ export async function POST(request: Request) {
   if (!bank) return fail("题库不存在", 404);
 
   const limit = Math.max(1, Math.trunc(Number(body.limit) || 30));
-  const shuffleQuestions = body.shuffleQuestions === true;
+  const [shuffleDefault, instantDefault] = await Promise.all([
+    getSetting("practice.defaultShuffleQuestions", "true"),
+    getSetting("practice.instantFeedback", "true"),
+  ]);
+  const shuffleQuestions =
+    typeof body.shuffleQuestions === "boolean" ? body.shuffleQuestions : shuffleDefault !== "false";
+  const instantFeedback =
+    typeof body.instantFeedback === "boolean" ? body.instantFeedback : instantDefault !== "false";
   const types = Array.isArray(body.types)
     ? [
         ...new Set(
@@ -104,7 +113,7 @@ export async function POST(request: Request) {
         ),
       ]
     : [];
-  const questions = await pickPracticeQuestions(bankId, limit, shuffleQuestions, types);
+  const questions = await pickPracticeQuestions(bankId, limit, shuffleQuestions, types, user.id);
   if (questions.length === 0) return fail("所选题型暂无可用题目");
 
   const optionOrders: Record<string, string[]> = {};
@@ -119,6 +128,7 @@ export async function POST(request: Request) {
     limit,
     shuffleOptions,
     optionOrders,
+    instantFeedback,
   };
 
   const attempt = await prisma.practiceAttempt.create({

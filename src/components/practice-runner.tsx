@@ -38,6 +38,7 @@ export function PracticeRunner({
   pageSize,
   initialAnswers,
   aiAnalysisEnabled,
+  instantFeedback,
 }: {
   attemptId: string;
   mode: "recite" | "practice";
@@ -47,6 +48,7 @@ export function PracticeRunner({
   pageSize: number;
   initialAnswers: Record<string, unknown>;
   aiAnalysisEnabled: boolean;
+  instantFeedback: boolean;
 }) {
   const router = useRouter();
   const [questions, setQuestions] = useState<QuestionDTO[]>(initialQuestions);
@@ -68,6 +70,7 @@ export function PracticeRunner({
   const [aiSources, setAiSources] = useState<Record<string, AnalysisSource[]>>({});
   const [aiLoadingId, setAiLoadingId] = useState<string | null>(null);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shortcutRef = useRef<(event: KeyboardEvent) => void>(() => {});
 
   useEffect(() => {
@@ -77,6 +80,7 @@ export function PracticeRunner({
   useEffect(
     () => () => {
       if (advanceTimer.current) clearTimeout(advanceTimer.current);
+      if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
     },
     []
   );
@@ -232,10 +236,11 @@ export function PracticeRunner({
     setAiSources((prev) => ({ ...prev, [questionId]: result.data.sources || [] }));
   }
 
-  async function check(question: QuestionDTO) {
+  async function check(question: QuestionDTO, valueOverride?: unknown) {
+    const answer = valueOverride !== undefined ? valueOverride : answers[question.id] ?? "";
     const result = await apiRequest<GradeResponse>(`/api/practice/attempts/${attemptId}/grade`, {
       method: "POST",
-      body: JSON.stringify({ questionId: question.id, answer: answers[question.id] ?? "" }),
+      body: JSON.stringify({ questionId: question.id, answer }),
     });
     if (!result.ok) {
       toast.error(result.error);
@@ -274,7 +279,27 @@ export function PracticeRunner({
 
     clearAdvanceTimer();
     const target = questions[current];
-    if (!autoAdvance || !target || target.id !== questionId) return;
+    if (!target || target.id !== questionId) return;
+
+    if (instantFeedback) {
+      if (feedbackTimer.current) {
+        clearTimeout(feedbackTimer.current);
+        feedbackTimer.current = null;
+      }
+      if (!isQuestionAnswered(target.type, value)) return;
+      if (target.type === "single" || target.type === "judge") {
+        void check(target, value);
+      } else if (target.type === "multiple") {
+        // 多选可能在连续勾选，停止操作后再自动判题
+        feedbackTimer.current = setTimeout(() => {
+          feedbackTimer.current = null;
+          void check(target, value);
+        }, 800);
+      }
+      return;
+    }
+
+    if (!autoAdvance) return;
     if (!isQuestionAnswered(target.type, value)) return;
     if (target.type === "single" || target.type === "judge") {
       advanceTimer.current = setTimeout(() => {
@@ -341,10 +366,16 @@ export function PracticeRunner({
         title={`普通练习 · ${bankName}`}
         description={`共 ${totalQuestions} 道题，已加载 ${questions.length} 道，已作答 ${answeredCount} 道`}
         actions={
-          <label className="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm">
-            <Switch checked={autoAdvance} onCheckedChange={toggleAutoAdvance} />
-            <span className="whitespace-nowrap">答题后自动切换</span>
-          </label>
+          instantFeedback ? (
+            <span className="rounded-xl border px-3 py-2 text-sm text-muted-foreground">
+              答完自动显示结果
+            </span>
+          ) : (
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm">
+              <Switch checked={autoAdvance} onCheckedChange={toggleAutoAdvance} />
+              <span className="whitespace-nowrap">答题后自动切换</span>
+            </label>
+          )
         }
       />
       <div className="mb-2">

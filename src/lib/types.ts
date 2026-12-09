@@ -22,6 +22,8 @@ export interface PracticeConfig {
   allowEarlySubmit?: boolean;
   antiCheat?: boolean;
   optionOrders?: Record<string, string[]>;
+  /** 答完本题后立即判题并展示答案与解析 */
+  instantFeedback?: boolean;
   /** 组卷来源：错题专项练习 / 每日一练 */
   source?: "wrong" | "daily";
   dailyDate?: string;

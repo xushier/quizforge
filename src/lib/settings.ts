@@ -40,7 +40,9 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   "site.registration": "off",
 
   "practice.defaultCount": "30",
+  "practice.defaultShuffleQuestions": "true",
   "practice.defaultShuffleOptions": "true",
+  "practice.instantFeedback": "true",
   "practice.aiAnalysis": "false",
   "practice.masteryStreak": "3",
   "practice.qaExcellentThreshold": "85",

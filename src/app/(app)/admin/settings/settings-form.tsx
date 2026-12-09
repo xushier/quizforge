@@ -369,6 +369,36 @@ export function SettingsForm({
 
             <div className="flex items-center justify-between rounded-lg border px-3 py-2.5">
               <div>
+                <p className="text-sm font-medium">题目默认乱序</p>
+                <p className="text-xs text-muted-foreground">
+                  开启后每次练习从题库随机抽题，并优先抽取用户做题次数最少的题目
+                </p>
+              </div>
+              <Switch
+                checked={values["practice.defaultShuffleQuestions"] !== "false"}
+                onCheckedChange={(checked) =>
+                  update("practice.defaultShuffleQuestions", checked ? "true" : "false")
+                }
+              />
+            </div>
+
+            <div className="flex items-center justify-between rounded-lg border px-3 py-2.5">
+              <div>
+                <p className="text-sm font-medium">答完立即显示结果</p>
+                <p className="text-xs text-muted-foreground">
+                  普通练习默认在每题作答后自动判题并展示答案与解析，用户可在练习前关闭
+                </p>
+              </div>
+              <Switch
+                checked={values["practice.instantFeedback"] !== "false"}
+                onCheckedChange={(checked) =>
+                  update("practice.instantFeedback", checked ? "true" : "false")
+                }
+              />
+            </div>
+
+            <div className="flex items-center justify-between rounded-lg border px-3 py-2.5">
+              <div>
                 <p className="text-sm font-medium">练习页显示「AI 解析」按钮</p>
                 <p className="text-xs text-muted-foreground">
                   开启后用户可在练习中按需调用 AI 生成当前题解析，生成结果会缓存
@@ -503,7 +533,9 @@ export function SettingsForm({
                 onClick={() =>
                   void saveSection("practice", [
                     "practice.defaultCount",
+                    "practice.defaultShuffleQuestions",
                     "practice.defaultShuffleOptions",
+                    "practice.instantFeedback",
                     "practice.aiAnalysis",
                     "practice.masteryStreak",
                     "practice.qaExcellentThreshold",

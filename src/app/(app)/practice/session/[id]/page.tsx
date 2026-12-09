@@ -39,16 +39,16 @@ export default async function PracticeSessionPage({ params }: { params: Promise<
 
   const settings = await getSettings();
   const isMock = attempt.mode === "mock";
+  const config = safeJson<PracticeConfig>(attempt.config, {
+    mode: attempt.mode as PracticeConfig["mode"],
+    bankIds: [],
+    shuffleQuestions: false,
+    limit: 0,
+    shuffleOptions: false,
+  });
   const page = await loadPracticeQuestionPage(attempt, 0, isMock ? questionIds.length : PAGE_SIZE);
 
   if (isMock) {
-    const config = safeJson<PracticeConfig>(attempt.config, {
-      mode: "mock",
-      bankIds: [],
-      shuffleQuestions: false,
-      limit: 0,
-      shuffleOptions: false,
-    });
     const duration = Math.max(1, Number(config.duration) || 60);
     const endTime = attempt.startedAt.getTime() + duration * 60 * 1000;
     return (
@@ -73,6 +73,7 @@ export default async function PracticeSessionPage({ params }: { params: Promise<
       pageSize={PAGE_SIZE}
       initialAnswers={safeJson<Record<string, unknown>>(attempt.answers, {})}
       aiAnalysisEnabled={settings["practice.aiAnalysis"] === "true"}
+      instantFeedback={config.instantFeedback === true}
     />
   );
 }

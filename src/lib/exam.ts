@@ -2,7 +2,7 @@ import type { Question } from "@prisma/client";
 import { prisma } from "./db";
 import { TYPE_ORDER, type QuestionType } from "./constants";
 import type { ExamSection, QaScoreConfig } from "./types";
-import { shuffle } from "./utils";
+import { shuffle, safeJson } from "./utils";
 import { buildGradeDetail, isQuestionAnswered, typeLabel } from "./question";
 import { getSettings } from "./settings";
 
@@ -64,7 +64,8 @@ export async function pickPracticeQuestions(
   bankId: string,
   limit: number,
   shuffleQuestions: boolean,
-  types: QuestionType[] = []
+  types: QuestionType[] = [],
+  userId?: string
 ) {
   const pool = await prisma.question.findMany({
     where: {
@@ -73,16 +74,38 @@ export async function pickPracticeQuestions(
       ...(types.length > 0 ? { type: { in: types } } : {}),
     },
   });
-  const sorted = pool.sort(
-    (a, b) =>
-      (TYPE_ORDER[a.type as QuestionType] ?? 9) - (TYPE_ORDER[b.type as QuestionType] ?? 9) ||
-      a.createdAt.getTime() - b.createdAt.getTime()
-  );
-  if (shuffleQuestions) {
-    const mixed = shuffle(sorted);
-    return limit > 0 ? mixed.slice(0, limit) : mixed;
+
+  // 统计该用户在该题库的历史做题频率，优先抽取频率最低的题目
+  const frequency = new Map<string, number>();
+  if (userId) {
+    const history = await prisma.practiceAttempt.findMany({
+      where: { userId, bankId, status: "submitted" },
+      orderBy: { finishedAt: "desc" },
+      take: 200,
+      select: { questionIds: true },
+    });
+    for (const attempt of history) {
+      for (const id of safeJson<string[]>(attempt.questionIds, [])) {
+        frequency.set(id, (frequency.get(id) || 0) + 1);
+      }
+    }
   }
-  return limit > 0 ? sorted.slice(0, limit) : sorted;
+
+  // 先确定基础顺序：乱序时随机打乱，否则按题型与创建时间排序
+  const ordered = shuffleQuestions
+    ? shuffle(pool)
+    : pool.sort(
+        (a, b) =>
+          (TYPE_ORDER[a.type as QuestionType] ?? 9) - (TYPE_ORDER[b.type as QuestionType] ?? 9) ||
+          a.createdAt.getTime() - b.createdAt.getTime()
+      );
+
+  // 稳定排序：做题次数少的优先，同频次内保持基础顺序（乱序时即随机）
+  if (frequency.size > 0) {
+    ordered.sort((a, b) => (frequency.get(a.id) || 0) - (frequency.get(b.id) || 0));
+  }
+
+  return limit > 0 ? ordered.slice(0, limit) : ordered;
 }
 
 export interface GradedSet {
