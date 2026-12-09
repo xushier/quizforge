@@ -118,7 +118,7 @@ export function AccessForm({
             ))
           )}
           <p className="pt-2 text-xs text-muted-foreground">
-            勾选分组即代表组内用户获得授权，用户列表中会自动包含并禁止重复勾选。
+            勾选分组即代表组内用户获得授权，用户列表中会自动包含并禁止重复勾选；覆盖人数按启用账号统计，与创建考试的统计口径一致。
           </p>
         </CardContent>
       </Card>

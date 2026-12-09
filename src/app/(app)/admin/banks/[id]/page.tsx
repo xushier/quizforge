@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { BookMarked, Download, FileText, ShieldCheck, Sparkles, Upload, Users } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { requirePageStaff } from "@/lib/page";
-import { canManageBank } from "@/lib/access";
+import { canManageBank, getBankCoveredUserCounts } from "@/lib/access";
 import { TYPE_LABELS, type QuestionType } from "@/lib/constants";
 import { safeJson } from "@/lib/utils";
 import { Badge, PageHeader } from "@/components/ui/misc";
@@ -35,10 +35,11 @@ export default async function AdminBankDetailPage({
   const bank = await prisma.questionBank.findUnique({
     where: { id },
     include: {
-      _count: { select: { documents: true, groupGrants: true, userGrants: true } },
+      _count: { select: { documents: true, groupGrants: true } },
     },
   });
   if (!bank || !(await canManageBank(user, id))) notFound();
+  const coveredUserCount = (await getBankCoveredUserCounts([id])).get(id) ?? 0;
 
   const page = Math.max(1, Number(query.page) || 1);
   const type = query.type || "";
@@ -148,7 +149,7 @@ export default async function AdminBankDetailPage({
         ))}
         <Badge variant="outline">{bank._count.documents} 个知识文档</Badge>
         <Badge variant="outline">
-          授权：{bank._count.groupGrants} 个分组 / {bank._count.userGrants} 名用户
+          授权：{bank._count.groupGrants} 个分组 / {coveredUserCount} 名用户
         </Badge>
       </div>
 

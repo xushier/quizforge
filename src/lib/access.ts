@@ -64,6 +64,65 @@ export async function canManageQuestion(user: SessionUser, questionId: string): 
   return canManageBank(user, question.bankId);
 }
 
+/**
+ * 统计题库的授权覆盖人数：分组授权内的用户 + 单独授权用户，去重后计数。
+ * 统计口径与创建考试一致：按启用的用户账号统计，包含管理员。
+ */
+export async function getBankCoveredUserCounts(bankIds: string[]): Promise<Map<string, number>> {
+  if (bankIds.length === 0) return new Map();
+
+  const [groupGrants, userGrants] = await Promise.all([
+    prisma.bankGroupGrant.findMany({
+      where: { bankId: { in: bankIds } },
+      select: { bankId: true, groupId: true },
+    }),
+    prisma.bankUserGrant.findMany({
+      where: { bankId: { in: bankIds } },
+      select: { bankId: true, userId: true },
+    }),
+  ]);
+
+  const groupIds = [...new Set(groupGrants.map((item) => item.groupId))];
+  const directUserIds = [...new Set(userGrants.map((item) => item.userId))];
+  if (groupIds.length === 0 && directUserIds.length === 0) {
+    return new Map(bankIds.map((id) => [id, 0]));
+  }
+
+  const users = await prisma.user.findMany({
+    where: {
+      status: "active",
+      OR: [
+        ...(groupIds.length ? [{ groupId: { in: groupIds } }] : []),
+        ...(directUserIds.length ? [{ id: { in: directUserIds } }] : []),
+      ],
+    },
+    select: { id: true, groupId: true },
+  });
+
+  const userIdsByGroup = new Map<string, string[]>();
+  for (const user of users) {
+    if (!user.groupId) continue;
+    const list = userIdsByGroup.get(user.groupId) || [];
+    list.push(user.id);
+    userIdsByGroup.set(user.groupId, list);
+  }
+  const validUserIds = new Set(users.map((user) => user.id));
+
+  const result = new Map<string, number>();
+  for (const bankId of bankIds) {
+    const covered = new Set<string>();
+    for (const grant of groupGrants) {
+      if (grant.bankId !== bankId) continue;
+      for (const userId of userIdsByGroup.get(grant.groupId) || []) covered.add(userId);
+    }
+    for (const grant of userGrants) {
+      if (grant.bankId === bankId && validUserIds.has(grant.userId)) covered.add(grant.userId);
+    }
+    result.set(bankId, covered.size);
+  }
+  return result;
+}
+
 export async function getManageableBanks(user: SessionUser) {  if (user.role === "admin") {
     return prisma.questionBank.findMany({ orderBy: { updatedAt: "desc" } });
   }

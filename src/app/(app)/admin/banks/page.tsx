@@ -1,5 +1,6 @@
 import { ChevronRight, FolderOpen, Plus } from "lucide-react";
 import { prisma } from "@/lib/db";
+import { getBankCoveredUserCounts } from "@/lib/access";
 import { requirePageStaff } from "@/lib/page";
 import { formatDateTime } from "@/lib/utils";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/misc";
@@ -19,6 +20,7 @@ export default async function AdminBanksPage() {
     },
     orderBy: { createdAt: "desc" },
   });
+  const coveredUserCounts = await getBankCoveredUserCounts(banks.map((bank) => bank.id));
 
   return (
     <div>
@@ -61,7 +63,7 @@ export default async function AdminBanksPage() {
                 <Badge variant="soft">{bank._count.questions} 题</Badge>
                 <Badge variant="outline">{bank._count.documents} 个知识文档</Badge>
                 <Badge variant="outline">
-                  {bank._count.groupGrants} 组 / {bank._count.userGrants} 人授权
+                  {bank._count.groupGrants} 组 / {coveredUserCounts.get(bank.id) ?? 0} 人授权
                 </Badge>
               </div>
               <p className="mt-3 text-xs text-muted-foreground">创建于 {formatDateTime(bank.createdAt)}</p>

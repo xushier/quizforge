@@ -20,7 +20,7 @@ export default async function AccessPage({ params }: { params: Promise<{ id: str
   const [groups, users] = await Promise.all([
     prisma.group.findMany({ include: { _count: { select: { users: true } } }, orderBy: { name: "asc" } }),
     prisma.user.findMany({
-      where: { role: "user" },
+      where: { status: "active" },
       include: { group: { select: { name: true } } },
       orderBy: { displayName: "asc" },
     }),

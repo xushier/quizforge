@@ -1,5 +1,5 @@
 export const APP_NAME = "QuizForge";
-export const APP_VERSION = "1.9.5";
+export const APP_VERSION = "1.9.6";
 export const APP_AUTHOR = "段松博";
 export const APP_REPO = "https://github.com/xushier/quizforge";
 export const APP_DESCRIPTION = "通用题库与考试系统";
@@ -222,6 +222,14 @@ export const MODE_LABELS: Record<string, string> = {
 };
 
 export const CHANGELOG = [
+  {
+    version: "1.9.6",
+    date: "2026-12-09",
+    changes: [
+      "修复题库列表页与详情页授权人数显示为 0 的问题，分组授权内的用户计入覆盖人数",
+      "题库授权覆盖人数与创建考试统计口径统一：按全部启用账号统计，修正合计覆盖人数少一人的问题",
+    ],
+  },
   {
     version: "1.9.5",
     date: "2026-12-09",
