@@ -74,7 +74,7 @@ export default async function LoginPage() {
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">登录</h1>
           <LoginForm />
-          <p className="mt-8 text-center text-xs text-muted-foreground">Author: {APP_AUTHOR}</p>
+          <p className="mt-8 text-center text-xs text-muted-foreground">Developer: {APP_AUTHOR}</p>
         </div>
       </div>
     </div>

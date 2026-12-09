@@ -13,6 +13,8 @@ services:
       ADMIN_PASSWORD: "admin123"
       # 使用 HTTPS 反向代理时设为 1
       COOKIE_SECURE: "0"
+      # 登录页与关于页显示的开发者名
+      APP_AUTHOR: "段松博"
       TZ: "Asia/Shanghai"
     volumes:
       - quizforge-data:/app/data

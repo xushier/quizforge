@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Lock, UserRound } from "lucide-react";
 import { toast } from "sonner";
@@ -9,12 +9,15 @@ import { Input, Label } from "@/components/ui/form";
 
 export function LoginForm() {
   const router = useRouter();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  // 输入框保持非受控：避免每次按键触发 React 重渲染，导致移动端输入法键盘收起
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
+    const username = usernameRef.current?.value.trim() || "";
+    const password = passwordRef.current?.value || "";
     setLoading(true);
     try {
       const response = await fetch("/api/auth/login", {
@@ -44,9 +47,9 @@ export function LoginForm() {
         <div className="relative">
           <UserRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            ref={usernameRef}
             id="username"
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
+            defaultValue=""
             className="pl-9"
             placeholder="请输入用户名"
             autoComplete="username"
@@ -59,10 +62,10 @@ export function LoginForm() {
         <div className="relative">
           <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            ref={passwordRef}
             id="password"
             type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
+            defaultValue=""
             className="pl-9"
             placeholder="请输入密码"
             autoComplete="current-password"

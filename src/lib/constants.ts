@@ -1,6 +1,7 @@
 export const APP_NAME = "QuizForge";
-export const APP_VERSION = "1.9.6";
-export const APP_AUTHOR = "段松博";
+export const APP_VERSION = "1.9.7";
+/** 开发者名，可通过 APP_AUTHOR 环境变量覆盖。 */
+export const APP_AUTHOR = process.env.APP_AUTHOR?.trim() || "段松博";
 export const APP_REPO = "https://github.com/xushier/quizforge";
 export const APP_DESCRIPTION = "通用题库与考试系统";
 
@@ -222,6 +223,15 @@ export const MODE_LABELS: Record<string, string> = {
 };
 
 export const CHANGELOG = [
+  {
+    version: "1.9.7",
+    date: "2026-12-09",
+    changes: [
+      "登录页输入框改为非受控输入，修复移动端输入一个字符后输入法键盘收起的问题",
+      "登录页作者标识由 Author 改为 Developer",
+      "开发者名支持 APP_AUTHOR 环境变量配置，docker-compose 已补充该变量",
+    ],
+  },
   {
     version: "1.9.6",
     date: "2026-12-09",
