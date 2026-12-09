@@ -224,6 +224,15 @@ export const MODE_LABELS: Record<string, string> = {
 
 export const CHANGELOG = [
   {
+    version: "1.9.9",
+    date: "2026-12-09",
+    changes: [
+      "修复恢复备份后数据库连接超时（P1008）、登录报错的问题",
+      "生产环境复用同一个 Prisma 客户端，恢复时原子替换数据库并重新应用 WAL 与忙等待设置",
+      "恢复完成后校验数据库可读，失败时直接返回错误而不是假成功",
+    ],
+  },
+  {
     version: "1.9.8",
     date: "2026-12-09",
     changes: [

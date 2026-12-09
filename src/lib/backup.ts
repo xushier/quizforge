@@ -3,7 +3,7 @@ import { cp, copyFile, mkdir, mkdtemp, open, rename, rm, stat, unlink } from "fs
 import { tmpdir } from "os";
 import path from "path";
 import { UPLOAD_DIR } from "./storage";
-import { prisma } from "./db";
+import { applySqlitePragmas, prisma } from "./db";
 
 export const BACKUP_DB_NAME = "quizforge.db";
 
@@ -97,6 +97,13 @@ export async function restoreBackupArchive(archivePath: string): Promise<{ uploa
 
   const dbPath = databaseFilePath();
   await mkdir(path.dirname(dbPath), { recursive: true });
+
+  // 先落到目标目录再原子替换，避免跨文件系统 rename 失败与半写入状态
+  const stagedDb = `${dbPath}.restore.tmp`;
+  await copyFile(restoredDb, stagedDb);
+
+  // 检查点落盘后再断开，确保 .bak 包含 WAL 中的最新数据
+  await prisma.$queryRawUnsafe("PRAGMA wal_checkpoint(TRUNCATE)").catch(() => undefined);
   await prisma.$disconnect();
   if (await pathExists(dbPath)) {
     await copyFile(dbPath, `${dbPath}.bak`);
@@ -104,7 +111,12 @@ export async function restoreBackupArchive(archivePath: string): Promise<{ uploa
   for (const suffix of ["-wal", "-shm"]) {
     await unlink(`${dbPath}${suffix}`).catch(() => undefined);
   }
-  await copyFile(restoredDb, dbPath);
+  try {
+    await rename(stagedDb, dbPath);
+  } catch {
+    await copyFile(stagedDb, dbPath);
+    await unlink(stagedDb).catch(() => undefined);
+  }
 
   let restoredUploads = false;
   const uploadsBackup = path.join(tempDir, "uploads");
@@ -119,6 +131,9 @@ export async function restoreBackupArchive(archivePath: string): Promise<{ uploa
   }
 
   await prisma.$connect();
+  await applySqlitePragmas();
+  // 确认新数据库可正常读取，避免返回成功后所有请求都超时
+  await prisma.user.count();
   await rm(tempDir, { recursive: true, force: true });
   return { uploads: restoredUploads };
 }
