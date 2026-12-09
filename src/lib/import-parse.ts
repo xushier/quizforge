@@ -57,6 +57,53 @@ function answerKeys(value: string): string[] {
     .filter(Boolean);
 }
 
+const INLINE_BRACKET = /[（(【\[]\s*([^（）()【】\[\]]{1,60}?)\s*[）)】\]]/g;
+
+function inlineAnswerKeys(value: string, options: Option[]): string[] {
+  const text = value.trim();
+  if (!text) return [];
+  let keys: string[] = [];
+  if (/^[A-Ha-h](?:\s*[,，、/]\s*[A-Ha-h])*$/.test(text)) {
+    keys = text.toUpperCase().match(/[A-H]/g) || [];
+  } else if (/^[A-Ha-h]{2,}$/.test(text)) {
+    keys = text.toUpperCase().split("");
+  } else {
+    const target = text.replace(/\s+/g, "").toLowerCase();
+    const hit = options.find(
+      (option) => option.text.replace(/\s+/g, "").toLowerCase() === target
+    );
+    if (hit) keys = [hit.key.toUpperCase()];
+  }
+  const unique = [...new Set(keys)];
+  const validKeys = new Set(options.map((option) => option.key.toUpperCase()));
+  return unique.length > 0 && unique.every((key) => validKeys.has(key)) ? unique : [];
+}
+
+/** 移除选择题题干中已经写在括号里的答案，并统一空位样式为（ ）。 */
+export function normalizeChoiceContent(
+  content: string,
+  options: Option[],
+  answerKeys: string[]
+): string {
+  const allowed = new Set(answerKeys.map((key) => key.toUpperCase()));
+  const cleaned = content.replace(INLINE_BRACKET, (match, inner: string) => {
+    const keys = inlineAnswerKeys(inner, options);
+    return keys.length > 0 && keys.every((key) => allowed.has(key)) ? "（ ）" : match;
+  });
+  return cleaned.replace(/[（(]\s*[）)]/g, "（ ）").replace(/_{2,}/g, "（ ）");
+}
+
+/** 移除判断题题干中已经写出的答案标记，并统一空位样式。 */
+export function normalizeJudgeContent(content: string, answer: boolean): string {
+  const marks = answer
+    ? ["√", "✓", "对", "正确", "是", "true", "t"]
+    : ["×", "✗", "错", "错误", "否", "false", "f"];
+  const cleaned = content.replace(INLINE_BRACKET, (match, inner: string) =>
+    marks.includes(inner.trim().toLowerCase()) ? "（ ）" : match
+  );
+  return cleaned.replace(/[（(]\s*[）)]/g, "（ ）").replace(/_{2,}/g, "（ ）");
+}
+
 export function rowToDraft(row: Record<string, string>, rowNumber?: number): ImportDraft {
   const typeRaw = pickField(row, "type");
   const type = normalizeType(typeRaw);
@@ -109,6 +156,7 @@ export function rowToDraft(row: Record<string, string>, rowNumber?: number): Imp
       return draft;
     }
     draft.answer = type === "single" ? keys[0] : keys;
+    draft.content = normalizeChoiceContent(content, options, keys);
     return draft;
   }
 
@@ -119,6 +167,7 @@ export function rowToDraft(row: Record<string, string>, rowNumber?: number): Imp
       return draft;
     }
     draft.answer = judge ? "true" : "false";
+    draft.content = normalizeJudgeContent(content, judge);
     return draft;
   }
 
@@ -305,6 +354,7 @@ export function parseTxtContent(text: string): ImportDraft[] {
           return draft;
         }
         draft.answer = type === "single" ? keys[0] : keys;
+        draft.content = normalizeChoiceContent(draft.content, options, keys);
         return draft;
       }
       if (type === "judge") {
@@ -314,6 +364,7 @@ export function parseTxtContent(text: string): ImportDraft[] {
           return draft;
         }
         draft.answer = judge ? "true" : "false";
+        draft.content = normalizeJudgeContent(draft.content, judge);
         return draft;
       }
       if (type === "fill") {
@@ -362,7 +413,7 @@ function normalizeAIOptions(raw: unknown): Option[] {
 /** 将 AI 返回的题目对象标准化为导入草稿。 */
 export function normalizeAIDraft(raw: Record<string, unknown>): ImportDraft | null {
   const type = normalizeType(String(raw.type ?? ""));
-  const content = String(raw.content ?? raw.question ?? raw.title ?? "").trim();
+  let content = String(raw.content ?? raw.question ?? raw.title ?? "").trim();
   if (!type || !content) return null;
 
   const options = normalizeAIOptions(raw.options);
@@ -379,15 +430,18 @@ export function normalizeAIDraft(raw: Record<string, unknown>): ImportDraft | nu
     if (keys.length === 0 || options.length < 2) return null;
     if (!options.some((option) => option.key === keys[0])) return null;
     answer = keys[0];
+    content = normalizeChoiceContent(content, options, keys);
   } else if (type === "multiple") {
     const keys = answerKeys(Array.isArray(answer) ? answer.join(",") : String(answer));
     if (keys.length === 0 || options.length < 2) return null;
     if (keys.some((key) => !options.some((option) => option.key === key))) return null;
     answer = keys;
+    content = normalizeChoiceContent(content, options, keys);
   } else if (type === "judge") {
     const judge = normalizeJudge(answer);
     if (judge === null) return null;
     answer = judge ? "true" : "false";
+    content = normalizeJudgeContent(content, judge);
   } else if (type === "fill") {
     const blanks = Array.isArray(answer)
       ? answer.map((item) => String(item).trim()).filter(Boolean)

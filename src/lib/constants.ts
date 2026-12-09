@@ -1,5 +1,5 @@
 export const APP_NAME = "QuizForge";
-export const APP_VERSION = "1.9.3";
+export const APP_VERSION = "1.9.4";
 export const APP_AUTHOR = "段松博";
 export const APP_REPO = "https://github.com/xushier/quizforge";
 export const APP_DESCRIPTION = "通用题库与考试系统";
@@ -222,6 +222,15 @@ export const MODE_LABELS: Record<string, string> = {
 };
 
 export const CHANGELOG = [
+  {
+    version: "1.9.4",
+    date: "2026-12-09",
+    changes: [
+      "导入解析层强制剥离题干内嵌答案：括号中的选项字母、选项原文与判断题 √/× 会被移除，不再依赖 AI 提示词自觉遵守",
+      "选择题题干空位统一样式为（ ），消除下划线、空括号、括号带答案三种形态混用",
+      "修复历史题库中题干内嵌答案与空位样式不一致的数据，并重算题目指纹",
+    ],
+  },
   {
     version: "1.9.3",
     date: "2026-12-09",
