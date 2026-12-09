@@ -624,23 +624,23 @@ export function SettingsForm({
                 />
               </div>
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label>模型名称</Label>
+                <Label>模型名称</Label>
+                <div className="flex gap-2">
+                  <Input
+                    className="flex-1"
+                    value={values["ai.model"] || ""}
+                    onChange={(event) => update("ai.model", event.target.value)}
+                    placeholder="deepseek-chat"
+                  />
                   <Button
-                    variant="link"
-                    size="sm"
-                    className="h-auto p-0 text-xs"
+                    variant="outline"
+                    className="shrink-0"
                     onClick={() => void loadModels()}
                     disabled={modelsBusy}
                   >
-                    {modelsBusy && <Loader2 className="h-3 w-3 animate-spin" />} 从接口读取
+                    {modelsBusy && <Loader2 className="h-4 w-4 animate-spin" />} 从接口读取
                   </Button>
                 </div>
-                <Input
-                  value={values["ai.model"] || ""}
-                  onChange={(event) => update("ai.model", event.target.value)}
-                  placeholder="deepseek-chat"
-                />
                 {modelOptions.length > 0 && (
                   <Select
                     value=""
@@ -693,6 +693,9 @@ export function SettingsForm({
                   value={values["ai.temperature"] || "0.2"}
                   onChange={(event) => update("ai.temperature", event.target.value)}
                 />
+                <p className="text-xs text-muted-foreground">
+                  控制输出随机性：值越低越稳定严谨，越高越发散；题目提取建议 0～0.3
+                </p>
               </div>
             </div>
 

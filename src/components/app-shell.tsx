@@ -49,6 +49,7 @@ interface SiteInfo {
   name: string;
   subtitle: string;
   logo: string;
+  footer: string;
 }
 
 interface NavItem {
@@ -588,6 +589,11 @@ export function AppShell({
           )}
 
           <main className="mx-auto w-full max-w-[1440px] px-4 py-6 lg:px-8 lg:py-8">{children}</main>
+          {!hideShell && site.footer && (
+            <footer className="mx-auto w-full max-w-[1440px] px-4 pb-6 text-center text-xs text-muted-foreground lg:px-8">
+              {site.footer}
+            </footer>
+          )}
         </div>
       </div>
     </ExamFocusContext.Provider>

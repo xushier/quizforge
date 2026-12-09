@@ -33,9 +33,10 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
+    TZ=Asia/Shanghai \
     DATABASE_URL="file:/app/data/quizforge.db"
 
-RUN apk add --no-cache su-exec \
+RUN apk add --no-cache su-exec tzdata \
     && addgroup --system --gid 1001 nodejs \
     && adduser --system --uid 1001 nextjs
 

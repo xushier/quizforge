@@ -224,6 +224,17 @@ export const MODE_LABELS: Record<string, string> = {
 
 export const CHANGELOG = [
   {
+    version: "1.9.11",
+    date: "2026-12-09",
+    changes: [
+      "容器默认时区改为 Asia/Shanghai，修复日志与操作记录时间偏差",
+      "支持通过 PUID / PGID 指定容器运行用户，避免宿主机数据文件所有者不正确",
+      "系统设置中的页脚文案现在会显示在登录页与页面底部",
+      "AI 配置中模型名称输入框与 API Key 对齐，Temperature 增加用途说明",
+      "统一练习设置中的开关图标与说明文案",
+    ],
+  },
+  {
     version: "1.9.10",
     date: "2026-12-09",
     changes: [

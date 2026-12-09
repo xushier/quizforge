@@ -75,6 +75,9 @@ export default async function LoginPage() {
           <h1 className="text-2xl font-semibold tracking-tight">登录</h1>
           <LoginForm />
           <p className="mt-8 text-center text-xs text-muted-foreground">Developer: {APP_AUTHOR}</p>
+          {site.footer && (
+            <p className="mt-2 text-center text-xs text-muted-foreground">{site.footer}</p>
+          )}
         </div>
       </div>
     </div>

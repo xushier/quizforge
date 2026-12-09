@@ -16,6 +16,9 @@ services:
       # 登录页与关于页显示的开发者名
       APP_AUTHOR: "段松博"
       TZ: "Asia/Shanghai"
+      # 运行用户与组，按宿主机需要设置，避免数据目录文件所有者不正确
+      PUID: "1000"
+      PGID: "1000"
     volumes:
       - quizforge-data:/app/data
 
