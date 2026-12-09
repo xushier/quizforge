@@ -92,7 +92,7 @@ const SheetContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed inset-y-0 z-50 flex h-full w-72 flex-col border bg-background p-0 shadow-2",
+        "fixed inset-y-0 z-50 flex h-full w-72 flex-col overflow-hidden border bg-background p-0 shadow-2",
         side === "left"
           ? "left-0 motion-safe:data-[state=open]:animate-sheet-in-left motion-safe:data-[state=closed]:animate-sheet-out-left"
           : "right-0 motion-safe:data-[state=open]:animate-sheet-in-right motion-safe:data-[state=closed]:animate-sheet-out-right",

@@ -1,5 +1,5 @@
 export const APP_NAME = "QuizForge";
-export const APP_VERSION = "1.9.2";
+export const APP_VERSION = "1.9.3";
 export const APP_AUTHOR = "段松博";
 export const APP_REPO = "https://github.com/xushier/quizforge";
 export const APP_DESCRIPTION = "通用题库与考试系统";
@@ -222,6 +222,15 @@ export const MODE_LABELS: Record<string, string> = {
 };
 
 export const CHANGELOG = [
+  {
+    version: "1.9.3",
+    date: "2026-12-09",
+    changes: [
+      "修复移动端学情分析底部两个卡片过宽导致的页面横向滚动",
+      "修复移动端打开侧边栏后菜单无法上下滑动的问题",
+      "补齐 favicon.ico、Web App Manifest 与通知图标，移动端图标统一使用蓝色 Logo",
+    ],
+  },
   {
     version: "1.9.2",
     date: "2026-12-09",

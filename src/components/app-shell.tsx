@@ -342,7 +342,7 @@ function SidebarContent({
   );
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       <div
         className={cn(
           "flex h-16 items-center border-b",
@@ -366,7 +366,7 @@ function SidebarContent({
 
       <div
         className={cn(
-          "flex-1 space-y-1 overflow-y-auto py-3 scrollbar-thin",
+          "flex-1 min-h-0 space-y-1 overflow-y-auto py-3 scrollbar-thin",
           collapsed ? "px-2" : "px-3"
         )}
       >
@@ -517,11 +517,11 @@ export function AppShell({
                 <Menu className="h-5 w-5" />
               </Button>
               <div className="flex min-w-0 items-center gap-2 lg:hidden">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border bg-card shadow-1">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center">
                   {site.logo ? (
-                    <img src={site.logo} alt={site.name} className="h-7 w-7 rounded-lg object-contain" />
+                    <img src={site.logo} alt={site.name} className="h-8 w-8 rounded-xl object-cover" />
                   ) : (
-                    <LogoMark size={24} />
+                    <LogoMark size={30} />
                   )}
                 </span>
                 <span className="truncate text-sm font-semibold">{site.name}</span>

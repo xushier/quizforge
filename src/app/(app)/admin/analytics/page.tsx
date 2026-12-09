@@ -175,7 +175,7 @@ export default async function AdminAnalyticsPage({
       </Card>
 
       <div className="mt-6 grid gap-4 xl:grid-cols-2">
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle>用户薄弱题型（正确率低于 60%）</CardTitle>
           </CardHeader>
@@ -183,7 +183,7 @@ export default async function AdminAnalyticsPage({
             <WeakTable rows={weakUsers} emptyText="暂无薄弱记录" />
           </CardContent>
         </Card>
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle>分组薄弱题型（正确率低于 70%）</CardTitle>
           </CardHeader>
