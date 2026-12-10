@@ -70,7 +70,6 @@ export function PracticeRunner({
   const [aiSources, setAiSources] = useState<Record<string, AnalysisSource[]>>({});
   const [aiLoadingId, setAiLoadingId] = useState<string | null>(null);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shortcutRef = useRef<(event: KeyboardEvent) => void>(() => {});
 
   useEffect(() => {
@@ -80,7 +79,6 @@ export function PracticeRunner({
   useEffect(
     () => () => {
       if (advanceTimer.current) clearTimeout(advanceTimer.current);
-      if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
     },
     []
   );
@@ -282,20 +280,10 @@ export function PracticeRunner({
     if (!target || target.id !== questionId) return;
 
     if (instantFeedback) {
-      if (feedbackTimer.current) {
-        clearTimeout(feedbackTimer.current);
-        feedbackTimer.current = null;
-      }
+      // 仅单选、判断题自动判题；多选/填空/问答容易误判，需手动点「检查答案」
+      if (target.type !== "single" && target.type !== "judge") return;
       if (!isQuestionAnswered(target.type, value)) return;
-      if (target.type === "single" || target.type === "judge") {
-        void check(target, value);
-      } else if (target.type === "multiple") {
-        // 多选可能在连续勾选，停止操作后再自动判题
-        feedbackTimer.current = setTimeout(() => {
-          feedbackTimer.current = null;
-          void check(target, value);
-        }, 800);
-      }
+      void check(target, value);
       return;
     }
 
@@ -368,7 +356,7 @@ export function PracticeRunner({
         actions={
           instantFeedback ? (
             <span className="rounded-xl border px-3 py-2 text-sm text-muted-foreground">
-              答完自动显示结果
+              单选/判断题答完自动显示结果
             </span>
           ) : (
             <label className="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm">
@@ -412,7 +400,12 @@ export function PracticeRunner({
             onReport={() => setReportId(question.id)}
             result={
               grade
-                ? { correct: grade.correct, correctAnswer: grade.correctAnswer }
+                ? {
+                    correct: grade.correct,
+                    correctAnswer: grade.correctAnswer,
+                    similarity: grade.similarity,
+                    level: grade.level,
+                  }
                 : null
             }
           />
@@ -452,60 +445,30 @@ export function PracticeRunner({
         </div>
       )}
 
-      {grade && (
-        <div className="mt-3 rounded-lg border border-dashed p-4 text-sm">
-          <p className={grade.correct ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}>
-            {grade.correct ? "回答正确" : "回答错误"}
-            {grade.similarity !== undefined && ` · 相似度 ${grade.similarity}%`}
-            {grade.level === "excellent" && " · 优秀"}
-            {grade.level === "good" && " · 良好"}
-            {grade.level === "fair" && " · 中等"}
-            {grade.level === "pass" && " · 及格"}
-            {grade.level === "fail" && " · 待加强"}
-          </p>
-          {!grade.correct && <p className="mt-1 text-muted-foreground">正确答案：{grade.correctAnswerText}</p>}
-          {instantFeedback && (
-            <div className="mt-3">
-              {current < totalQuestions - 1 ? (
-                <Button className="w-full sm:w-auto" onClick={() => void advanceNext()} disabled={loadingMore}>
-                  {loadingMore ? "加载中…" : "下一题"} <ArrowRight />
-                </Button>
-              ) : (
-                <Button className="w-full sm:w-auto" onClick={() => void submit()} disabled={submitting}>
-                  {submitting ? "提交中…" : "提交练习"}
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button variant="outline" onClick={() => goTo(current - 1)} disabled={current === 0}>
           <ArrowLeft /> 上一题
         </Button>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" size="icon" onClick={() => void favorite(question.id)} title="收藏">
-            <Star className={favorites[question.id] ? "fill-current text-amber-500" : ""} />
+        {current < totalQuestions - 1 ? (
+          <Button onClick={() => void advanceNext()} disabled={loadingMore}>
+            {loadingMore ? "加载中…" : "下一题"} <ArrowRight />
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => setReportId(question.id)} title="纠错">
-            <Flag />
+        ) : (
+          <Button onClick={() => void submit()} disabled={submitting}>
+            {submitting ? "提交中…" : "提交练习"}
           </Button>
-          {!revealed[question.id] && (
-            <Button variant="secondary" onClick={() => void check(question)}>
-              <CheckCircle2 /> 检查答案
-            </Button>
-          )}
-          {current < totalQuestions - 1 ? (
-            <Button onClick={() => void advanceNext()} disabled={loadingMore}>
-              {loadingMore ? "加载中…" : "下一题"} <ArrowRight />
-            </Button>
-          ) : (
-            <Button onClick={() => void submit()} disabled={submitting}>
-              {submitting ? "提交中…" : "提交练习"}
-            </Button>
-          )}
-        </div>
+        )}
+        {!revealed[question.id] && (
+          <Button variant="secondary" onClick={() => void check(question)}>
+            <CheckCircle2 /> 检查答案
+          </Button>
+        )}
+        <Button variant="ghost" size="icon" onClick={() => void favorite(question.id)} title="收藏">
+          <Star className={favorites[question.id] ? "fill-current text-amber-500" : ""} />
+        </Button>
+        <Button variant="ghost" size="icon" onClick={() => setReportId(question.id)} title="纠错">
+          <Flag />
+        </Button>
       </div>
 
       <ReportDialog questionId={reportId} open={!!reportId} onOpenChange={(open) => !open && setReportId(null)} />

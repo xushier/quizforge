@@ -59,8 +59,16 @@ interface QuestionViewProps {
   hideActions?: boolean;
   /** 是否展示「答错 N 次」标签，正式考试应关闭 */
   showWrongCount?: boolean;
-  result?: { correct: boolean; correctAnswer?: unknown } | null;
+  result?: { correct: boolean; correctAnswer?: unknown; similarity?: number; level?: string } | null;
 }
+
+const LEVEL_LABELS: Record<string, string> = {
+  excellent: "优秀",
+  good: "良好",
+  fair: "中等",
+  pass: "及格",
+  fail: "待加强",
+};
 
 export function QuestionView({
   question,
@@ -137,6 +145,11 @@ export function QuestionView({
           <Badge variant={result.correct ? "success" : "destructive"}>
             {result.correct ? "回答正确" : "回答错误"}
           </Badge>
+        )}
+        {result?.similarity !== undefined && (
+          <span className="text-xs text-muted-foreground">
+            相似度 {result.similarity}%{result.level ? ` · ${LEVEL_LABELS[result.level] ?? ""}` : ""}
+          </span>
         )}
         {!hideActions && (
           <div className="ml-auto flex items-center gap-1">

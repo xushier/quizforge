@@ -386,7 +386,7 @@ export function SettingsForm({
               <div>
                 <p className="text-sm font-medium">答完立即显示结果</p>
                 <p className="text-xs text-muted-foreground">
-                  普通练习默认在每题作答后自动判题并展示答案与解析，用户可在练习前关闭
+                  普通练习中单选与判断题默认作答后自动判题并展示答案与解析，用户可在练习前关闭
                 </p>
               </div>
               <Switch

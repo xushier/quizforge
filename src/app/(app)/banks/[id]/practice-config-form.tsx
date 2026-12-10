@@ -167,7 +167,7 @@ export function PracticeConfigForm({
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
               <p className="text-sm font-medium">答完立即显示结果</p>
-              <p className="text-xs text-muted-foreground">每题答完立刻显示答案和解析</p>
+              <p className="text-xs text-muted-foreground">单选与判断题答完立刻显示答案和解析</p>
             </div>
             <Switch checked={instantFeedback} onCheckedChange={setInstantFeedback} />
           </div>
