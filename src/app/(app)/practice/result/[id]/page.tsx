@@ -9,6 +9,7 @@ import { toQuestionDTO } from "@/lib/question";
 import { MODE_LABELS } from "@/lib/constants";
 import type { PracticeConfig } from "@/lib/types";
 import { QuestionView } from "@/components/question-view";
+import { ResultFilter } from "@/components/result-filter";
 import { Button } from "@/components/ui/button";
 import { Badge, PageHeader, StatCard } from "@/components/ui/misc";
 
@@ -64,6 +65,44 @@ export default async function PracticeResultPage({ params }: { params: Promise<{
     ? Math.max(0, Math.round((attempt.finishedAt.getTime() - attempt.startedAt.getTime()) / 1000))
     : 0;
 
+  const renderedItems = items.map((item, index) => {
+    const detail = details.get(item.question.id);
+    return {
+      id: item.question.id,
+      wrong: !isRecite && !!detail && !detail.correct,
+      node: (
+        <div>
+          <QuestionView
+            question={toQuestionDTO(item.question, {
+              reveal: true,
+              favorite: false,
+              optionOrder: config.optionOrders?.[item.question.id],
+              score: item.score,
+            })}
+            index={index}
+            total={items.length}
+            value={answers[item.question.id]}
+            reveal
+            disabled
+            hideActions={isRecite}
+            result={
+              isRecite
+                ? null
+                : detail
+                  ? { correct: detail.correct, correctAnswer: detail.correctAnswer }
+                  : null
+            }
+          />
+          {!isRecite && detail && !detail.correct && !detail.userAnswer && (
+            <div className="mt-1 px-1">
+              <Badge variant="outline">本题未作答</Badge>
+            </div>
+          )}
+        </div>
+      ),
+    };
+  });
+
   return (
     <div>
       <PageHeader
@@ -107,40 +146,19 @@ export default async function PracticeResultPage({ params }: { params: Promise<{
         </div>
       )}
 
-      <div className="mt-6 space-y-4">
-        {items.map((item, index) => {
-          const detail = details.get(item.question.id);
-          return (
-            <div key={item.question.id}>
-              <QuestionView
-                question={toQuestionDTO(item.question, {
-                  reveal: true,
-                  favorite: false,
-                  optionOrder: config.optionOrders?.[item.question.id],
-                  score: item.score,
-                })}
-                index={index}
-                total={items.length}
-                value={answers[item.question.id]}
-                reveal
-                disabled
-                hideActions={isRecite}
-                result={
-                  isRecite
-                    ? null
-                    : detail
-                      ? { correct: detail.correct, correctAnswer: detail.correctAnswer }
-                      : null
-                }
-              />
-              {!isRecite && detail && !detail.correct && !detail.userAnswer && (
-                <div className="mt-1 px-1">
-                  <Badge variant="outline">本题未作答</Badge>
-                </div>
-              )}
-            </div>
-          );
-        })}
+      <div className="mt-6">
+        {isRecite ? (
+          <div className="space-y-4">
+            {renderedItems.map((item) => (
+              <div key={item.id}>{item.node}</div>
+            ))}
+          </div>
+        ) : (
+          <ResultFilter
+            items={renderedItems}
+            wrongCount={graded.details.filter((detail) => !detail.correct).length}
+          />
+        )}
       </div>
     </div>
   );

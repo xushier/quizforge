@@ -9,6 +9,7 @@ import { makeOptionOrderWithSeed, toQuestionDTO } from "@/lib/question";
 import { TYPE_LABELS, type QuestionType } from "@/lib/constants";
 import type { ExamConfig } from "@/lib/types";
 import { QuestionView } from "@/components/question-view";
+import { ResultFilter } from "@/components/result-filter";
 import { Button } from "@/components/ui/button";
 import { Badge, PageHeader, StatCard } from "@/components/ui/misc";
 
@@ -56,6 +57,34 @@ export default async function ExamResultPage({ params }: { params: Promise<{ id:
       ? Math.max(0, Math.round((participant.submittedAt.getTime() - participant.startedAt.getTime()) / 1000))
       : 0;
 
+  const renderedItems = items.map((item, index) => {
+    const detail = graded.details.find((entry) => entry.questionId === item.question.id);
+    return {
+      id: item.question.id,
+      wrong: !!detail && !detail.correct,
+      node: (
+        <QuestionView
+          question={toQuestionDTO(item.question, {
+            reveal: true,
+            score: item.score,
+            optionOrder: makeOptionOrderWithSeed(
+              item.question,
+              config.shuffleOptions,
+              `${participant.id}:${item.question.id}`
+            ),
+          })}
+          index={index}
+          total={items.length}
+          value={answers[item.question.id]}
+          reveal
+          disabled
+          hideActions
+          result={detail ? { correct: detail.correct, correctAnswer: detail.correctAnswer } : null}
+        />
+      ),
+    };
+  });
+
   return (
     <div>
       <PageHeader
@@ -95,31 +124,11 @@ export default async function ExamResultPage({ params }: { params: Promise<{ id:
         ))}
       </div>
 
-      <div className="mt-6 space-y-4">
-        {items.map((item, index) => {
-          const detail = graded.details.find((entry) => entry.questionId === item.question.id);
-          return (
-            <QuestionView
-              key={item.question.id}
-              question={toQuestionDTO(item.question, {
-                reveal: true,
-                score: item.score,
-                optionOrder: makeOptionOrderWithSeed(
-                  item.question,
-                  config.shuffleOptions,
-                  `${participant.id}:${item.question.id}`
-                ),
-              })}
-              index={index}
-              total={items.length}
-              value={answers[item.question.id]}
-              reveal
-              disabled
-              hideActions
-              result={detail ? { correct: detail.correct, correctAnswer: detail.correctAnswer } : null}
-            />
-          );
-        })}
+      <div className="mt-6">
+        <ResultFilter
+          items={renderedItems}
+          wrongCount={graded.details.filter((detail) => !detail.correct).length}
+        />
       </div>
     </div>
   );

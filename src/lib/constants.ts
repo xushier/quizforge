@@ -224,6 +224,11 @@ export const MODE_LABELS: Record<string, string> = {
 
 export const CHANGELOG = [
   {
+    version: "1.9.16",
+    date: "2026-12-10",
+    changes: ["练习与考试结果页新增“全部题目 / 只看错题”快捷筛选，方便快速定位答错的题目"],
+  },
+  {
     version: "1.9.15",
     date: "2026-12-10",
     changes: [
