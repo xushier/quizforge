@@ -1,6 +1,6 @@
 {
   "name": "quizforge",
-  "version": "1.9.11",
+  "version": "1.9.12",
   "private": true,
   "description": "QuizForge - 通用题库与考试系统",
   "scripts": {

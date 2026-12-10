@@ -464,6 +464,19 @@ export function PracticeRunner({
             {grade.level === "fail" && " · 待加强"}
           </p>
           {!grade.correct && <p className="mt-1 text-muted-foreground">正确答案：{grade.correctAnswerText}</p>}
+          {instantFeedback && (
+            <div className="mt-3">
+              {current < totalQuestions - 1 ? (
+                <Button className="w-full sm:w-auto" onClick={() => void advanceNext()} disabled={loadingMore}>
+                  {loadingMore ? "加载中…" : "下一题"} <ArrowRight />
+                </Button>
+              ) : (
+                <Button className="w-full sm:w-auto" onClick={() => void submit()} disabled={submitting}>
+                  {submitting ? "提交中…" : "提交练习"}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       )}
 

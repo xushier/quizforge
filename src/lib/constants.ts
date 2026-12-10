@@ -224,6 +224,14 @@ export const MODE_LABELS: Record<string, string> = {
 
 export const CHANGELOG = [
   {
+    version: "1.9.12",
+    date: "2026-12-10",
+    changes: [
+      "练习开启即时反馈后，判题结果区域新增「下一题 / 提交练习」按钮，大屏下无需再移动到页面右下角",
+      "移动端该按钮自动占满整行，便于点按",
+    ],
+  },
+  {
     version: "1.9.11",
     date: "2026-12-09",
     changes: [
