@@ -402,7 +402,8 @@ ${context || "（无相关资料）"}`;
 引用要求：
 1. 参考资料以 [资料 N] 标注；请仅在资料足以支撑答案时撰写解析。
 2. 只输出 JSON：{"analysis":"解析内容","sources":[用到的资料编号]}。
-3. 资料不足时输出 {"analysis":"","sources":[]}；不要写“找不到”“资料不足”等过程说明。`;
+3. 资料不足时输出 {"analysis":"","sources":[]}；不要写“找不到”“资料不足”等过程说明。
+4. 解析中不得使用选项字母（如 A、B、“故选 B”）指代答案，必须直接引用选项内容，避免选项乱序时产生歧义。`;
 
   const response = await callAI(config, citationPrompt, [{ type: "text", text: prompt }], {
     maxTokens: 1024,

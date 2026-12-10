@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { Bookmark, Check, Flag, Star, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { remapAnalysisLetters } from "@/lib/analysis-text";
 import { TYPE_COLORS, TYPE_LABELS, DIFFICULTY_LABELS, type QuestionType } from "@/lib/constants";
 import type { Option, QuestionDTO } from "@/lib/types";
 import { Badge } from "@/components/ui/misc";
@@ -95,6 +96,14 @@ export function QuestionView({
   const displayKeyMap = useMemo(
     () => new Map(displayOptions.map((option) => [option.key.toUpperCase(), option.displayKey])),
     [displayOptions]
+  );
+
+  const displayAnalysis = useMemo(
+    () =>
+      question.analysis
+        ? remapAnalysisLetters(question.analysis, question.options, question.optionOrder)
+        : question.analysis,
+    [question.analysis, question.options, question.optionOrder]
   );
 
   const answerOptions = useMemo(
@@ -325,7 +334,7 @@ export function QuestionView({
             <div className="space-y-1">
               <p className="whitespace-pre-wrap text-muted-foreground">
                 <span className="font-medium text-foreground">解析：</span>
-                {question.analysis}
+                {displayAnalysis}
               </p>
               {question.analysisSources && question.analysisSources.length > 0 && (
                 <p className="text-xs text-muted-foreground">

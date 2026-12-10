@@ -224,6 +224,15 @@ export const MODE_LABELS: Record<string, string> = {
 
 export const CHANGELOG = [
   {
+    version: "1.9.15",
+    date: "2026-12-10",
+    changes: [
+      "选项乱序后，解析中引用的选项字母会自动映射为当前展示的字母，避免“故选 B”与实际选项对不上",
+      "练习判题后正确展示题目解析（此前可能只显示“暂无解析”）",
+      "AI 解析提示词要求直接引用选项内容、不使用选项字母指代答案",
+    ],
+  },
+  {
     version: "1.9.14",
     date: "2026-12-10",
     changes: [

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { remapAnalysisLetters } from "@/lib/analysis-text";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, CheckCircle2, Flag, Sparkles, Star } from "lucide-react";
@@ -388,7 +389,7 @@ export function PracticeRunner({
             question={{
               ...question,
               favorite: favorites[question.id],
-              analysis: aiAnalyses[question.id] ?? question.analysis,
+              analysis: aiAnalyses[question.id] ?? question.analysis ?? grade?.analysis,
               analysisSources: aiAnalyses[question.id] ? aiSources[question.id] : question.analysisSources,
             }}
             index={current}
@@ -420,7 +421,9 @@ export function PracticeRunner({
                 <p className="mb-1 flex items-center gap-1.5 font-medium">
                   <Sparkles className="h-4 w-4 text-primary" /> AI 解析
                 </p>
-                <p className="whitespace-pre-wrap text-muted-foreground">{aiAnalyses[question.id]}</p>
+                <p className="whitespace-pre-wrap text-muted-foreground">
+                  {remapAnalysisLetters(aiAnalyses[question.id], question.options, question.optionOrder)}
+                </p>
                 {aiSources[question.id]?.length > 0 && (
                   <p className="mt-2 text-xs text-muted-foreground">
                     依据：
