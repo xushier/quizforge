@@ -1,5 +1,5 @@
 export const APP_NAME = "QuizForge";
-export const APP_VERSION = "1.9.7";
+export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.0.0";
 /** 开发者名，可通过 APP_AUTHOR 环境变量覆盖。 */
 export const APP_AUTHOR = process.env.APP_AUTHOR?.trim() || "段松博";
 export const APP_REPO = "https://github.com/xushier/quizforge";
@@ -223,6 +223,13 @@ export const MODE_LABELS: Record<string, string> = {
 };
 
 export const CHANGELOG = [
+  {
+    version: "1.9.14",
+    date: "2026-12-10",
+    changes: [
+      "修复侧边栏与关于页版本号未随发布更新：版本号改为构建时自动读取 package.json",
+    ],
+  },
   {
     version: "1.9.13",
     date: "2026-12-10",
