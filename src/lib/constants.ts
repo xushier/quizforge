@@ -224,6 +224,13 @@ export const MODE_LABELS: Record<string, string> = {
 
 export const CHANGELOG = [
   {
+    version: "1.9.18",
+    date: "2026-12-11",
+    changes: [
+      "题目质检新增“答案与解析不一致”检测与快捷筛选：解析结论与题库答案冲突时给出标识，便于管理员快速定位并人工确认",
+    ],
+  },
+  {
     version: "1.9.17",
     date: "2026-12-10",
     changes: [

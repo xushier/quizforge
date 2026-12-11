@@ -1,12 +1,13 @@
 import type { Question } from "@prisma/client";
 import { prisma } from "./db";
+import { extractAnalysisAnswer } from "./answer-analysis";
 import { parseOptions, parseStoredAnswer } from "./question";
 
 export type QualityIssueLevel = "error" | "warning";
 
 export interface QualityIssue {
   level: QualityIssueLevel;
-  kind: "duplicate" | "conflict" | "missing_analysis" | "option";
+  kind: "duplicate" | "conflict" | "missing_analysis" | "option" | "answer_analysis";
   message: string;
 }
 
@@ -62,6 +63,7 @@ export async function inspectBankQuality(bankId: string): Promise<BankQualityRep
     conflict: 0,
     missing_analysis: 0,
     option: 0,
+    answer_analysis: 0,
   };
 
   const rows: QuestionQualityRow[] = questions.map((question) => {
@@ -120,6 +122,17 @@ export async function inspectBankQuality(bankId: string): Promise<BankQualityRep
       }
       if (question.type === "multiple" && answerKeys.filter(Boolean).length < 2) {
         issues.push({ level: "warning", kind: "option", message: "多选题答案少于 2 项" });
+      }
+
+      // 解析给出的结论与存储答案不一致时给出提示，供人工复核
+      const storedKeys = [...new Set(answerKeys.map((key) => key.toUpperCase()).filter((key) => validKeys.has(key)))].sort();
+      const claimedKeys = extractAnalysisAnswer(question.analysis, question.type)?.filter((key) => validKeys.has(key)) ?? null;
+      if (storedKeys.length > 0 && claimedKeys && claimedKeys.length > 0 && claimedKeys.join("") !== storedKeys.join("")) {
+        issues.push({
+          level: "warning",
+          kind: "answer_analysis",
+          message: `解析结论为 ${claimedKeys.join("、")}，与答案 ${storedKeys.join("、")} 不一致`,
+        });
       }
     } else if (options.length > 0) {
       issues.push({ level: "warning", kind: "option", message: "非选择题不应包含选项" });
