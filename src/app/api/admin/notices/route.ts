@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   const title = (body.title || "").trim();
   if (!title) return fail("通知标题不能为空");
   const content = (body.content || "").trim();
-  const level = ["info", "warning", "success"].includes(body.level || "") ? body.level! : "info";
+  const level = ["info", "warning", "success", "urgent"].includes(body.level || "") ? body.level! : "info";
   const expiresAt = body.expiresAt ? new Date(body.expiresAt) : null;
   if (expiresAt && Number.isNaN(expiresAt.getTime())) return fail("失效时间格式不正确");
 
@@ -47,6 +47,7 @@ export async function POST(request: Request) {
           title,
           content,
           type: "system",
+          level: level === "urgent" ? "urgent" : "normal",
         })),
       });
       userNotified = users.length;

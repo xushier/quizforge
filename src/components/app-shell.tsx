@@ -33,6 +33,10 @@ import { APP_VERSION } from "@/lib/constants";
 import { LogoMark } from "@/components/logo";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { ExamFocusContext } from "@/components/exam-focus";
+import {
+  UrgentNotificationGate,
+  type UrgentNotificationItem,
+} from "@/components/urgent-notification-gate";
 import { Button } from "@/components/ui/button";
 import { DialogTitle, Sheet, SheetContent } from "@/components/ui/dialog";
 import {
@@ -437,11 +441,13 @@ export function AppShell({
   user,
   site,
   unreadCount,
+  urgentNotifications,
   children,
 }: {
   user: SessionUser;
   site: SiteInfo;
   unreadCount: number;
+  urgentNotifications: UrgentNotificationItem[];
   children: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -596,6 +602,7 @@ export function AppShell({
           )}
         </div>
       </div>
+      <UrgentNotificationGate items={urgentNotifications} />
     </ExamFocusContext.Provider>
   );
 }

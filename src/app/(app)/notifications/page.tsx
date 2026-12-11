@@ -23,6 +23,7 @@ export default async function NotificationsPage() {
           title: item.title,
           content: item.content,
           type: item.type,
+          level: item.level,
           link: item.link,
           readAt: item.readAt?.toISOString() ?? null,
           createdAt: item.createdAt.toISOString(),

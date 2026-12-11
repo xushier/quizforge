@@ -326,14 +326,22 @@ export default async function DashboardPage() {
                     <div className="flex items-center gap-2">
                       <Badge
                         variant={
-                          notice.level === "warning"
-                            ? "warning"
-                            : notice.level === "success"
-                              ? "success"
-                              : "soft"
+                          notice.level === "urgent"
+                            ? "destructive"
+                            : notice.level === "warning"
+                              ? "warning"
+                              : notice.level === "success"
+                                ? "success"
+                                : "soft"
                         }
                       >
-                        {notice.level === "warning" ? "重要" : notice.level === "success" ? "通知" : "公告"}
+                        {notice.level === "urgent"
+                          ? "紧急"
+                          : notice.level === "warning"
+                            ? "重要"
+                            : notice.level === "success"
+                              ? "通知"
+                              : "公告"}
                       </Badge>
                       <span className="text-xs text-muted-foreground">{timeAgo(notice.createdAt)}</span>
                     </div>

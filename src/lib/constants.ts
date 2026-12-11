@@ -224,6 +224,15 @@ export const MODE_LABELS: Record<string, string> = {
 
 export const CHANGELOG = [
   {
+    version: "1.9.19",
+    date: "2026-12-11",
+    changes: [
+      "通知新增“紧急”级别：管理员发布紧急系统公告后，用户端以强提醒弹窗展示，倒计时 10 秒结束前无法确认或关闭",
+      "通知中心与工作台为紧急通知增加醒目标识",
+      "为题目质检的解析结论提取与质量检查逻辑补充 Vitest 单元测试",
+    ],
+  },
+  {
     version: "1.9.18",
     date: "2026-12-11",
     changes: [

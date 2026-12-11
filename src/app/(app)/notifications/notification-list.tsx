@@ -15,6 +15,7 @@ export interface NotificationItem {
   title: string;
   content: string;
   type: string;
+  level: string;
   link: string | null;
   readAt: string | null;
   createdAt: string;
@@ -98,6 +99,7 @@ export function NotificationList({ items }: { items: NotificationItem[] }) {
                 <button type="button" onClick={() => void markRead(item.id)} className="min-w-0 flex-1 text-left">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="soft">{TYPE_LABELS[item.type] || item.type}</Badge>
+                    {item.level === "urgent" && <Badge variant="destructive">紧急</Badge>}
                     {!item.readAt && <span className="h-2 w-2 rounded-full bg-primary" />}
                     <span className="text-xs text-muted-foreground">
                       {new Date(item.createdAt).toLocaleString("zh-CN")}

@@ -125,11 +125,17 @@ const CONFIG_FIELDS: Record<
   webpush: [],
 };
 
-const LEVEL_LABELS: Record<string, string> = { info: "普通", warning: "重要", success: "喜报" };
-const LEVEL_VARIANTS: Record<string, "secondary" | "warning" | "success"> = {
+const LEVEL_LABELS: Record<string, string> = {
+  info: "普通",
+  warning: "重要",
+  success: "喜报",
+  urgent: "紧急",
+};
+const LEVEL_VARIANTS: Record<string, "secondary" | "warning" | "success" | "destructive"> = {
   info: "secondary",
   warning: "warning",
   success: "success",
+  urgent: "destructive",
 };
 
 export function NotificationSettings({
@@ -756,6 +762,7 @@ function NoticesPanel({
                 <option value="info">普通</option>
                 <option value="warning">重要</option>
                 <option value="success">喜报</option>
+                <option value="urgent">紧急（强提醒）</option>
               </Select>
             </div>
             <div className="space-y-2">
@@ -763,6 +770,12 @@ function NoticesPanel({
               <DateTimePicker value={expiresAt} onChange={setExpiresAt} placeholder="长期有效" />
             </div>
           </div>
+
+          {level === "urgent" && (
+            <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+              紧急公告发送站内通知后，用户会在下一次打开页面时看到强提醒弹窗，倒计时 10 秒结束前无法确认或关闭。
+            </p>
+          )}
 
           <div className="flex items-center justify-between rounded-lg border px-3 py-2.5">
             <div>

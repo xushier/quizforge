@@ -355,7 +355,7 @@ model SystemNotice {
   id          String    @id @default(cuid())
   title       String
   content     String    @default("")
-  level       String    @default("info") // info | warning | success
+  level       String    @default("info") // info | warning | success | urgent
   createdById String?
   createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
   createdAt   DateTime  @default(now())
@@ -371,6 +371,7 @@ model Notification {
   title     String
   content   String    @default("")
   type      String    @default("system") // exam | report | system
+  level     String    @default("normal") // normal | urgent（紧急通知在用户端弹窗强提醒）
   link      String?
   readAt    DateTime?
   createdAt DateTime  @default(now())

@@ -10,13 +10,29 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const [site, unreadCount] = await Promise.all([
+  const [site, unreadCount, urgentNotifications] = await Promise.all([
     getPublicSettings(),
     prisma.notification.count({ where: { userId: user.id, readAt: null } }),
+    prisma.notification.findMany({
+      where: { userId: user.id, readAt: null, level: "urgent" },
+      orderBy: { createdAt: "asc" },
+      take: 10,
+    }),
   ]);
 
   return (
-    <AppShell user={user} site={site} unreadCount={unreadCount}>
+    <AppShell
+      user={user}
+      site={site}
+      unreadCount={unreadCount}
+      urgentNotifications={urgentNotifications.map((item) => ({
+        id: item.id,
+        title: item.title,
+        content: item.content,
+        link: item.link,
+        createdAt: item.createdAt.toISOString(),
+      }))}
+    >
       {children}
     </AppShell>
   );
